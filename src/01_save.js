@@ -26,6 +26,7 @@ A.Save = {
       pieces: [], // the track: {t: piece id, c: column, r: row, o: rotation index}
       aim: 0, // launcher angle index (Launcher.Angles)
       trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)
+      bonusCol: null, // the column of the gold bonus pad on the ground (moves after every run)
     };
   },
   load() {
@@ -45,12 +46,16 @@ A.Save = {
   // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.
   upgrade(p) {
     const f = this.fresh();
-    if (!p || typeof p !== 'object') return f;
-    const out = Object.assign(f, p);
+    const out = p && typeof p === 'object' ? Object.assign(f, p) : f;
+    if (!p || typeof p !== 'object') {
+      out.bonusCol = A.Eco.rollBonus(null);
+      return out;
+    }
     out.own = Object.assign(this.fresh().own, p.own || {});
     out.lv = Object.assign(this.fresh().lv, p.lv || {});
     out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
     out.v = A.SAVE_VERSION;
+    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < A.data.balance.Cols)) out.bonusCol = A.Eco.rollBonus(null);
     return out;
   },
   write() {
@@ -64,6 +69,7 @@ A.Save = {
   },
   reset() {
     this.profile = this.fresh();
+    this.profile.bonusCol = A.Eco.rollBonus(null);
     this.write();
   },
 };
@@ -125,6 +131,14 @@ A.Eco = {
     A.Save.write();
     return true;
   },
+  // A new column for the gold bonus pad, never the same one twice in a row. Random between runs only:
+  // the pad stays put while you build and during the run, so the physics stays predictable.
+  rollBonus(current) {
+    const cols = A.data.balance.Cols;
+    let c = Math.floor(Math.random() * cols);
+    if (c === current) c = (c + 1 + Math.floor(Math.random() * (cols - 1))) % cols;
+    return c;
+  },
   // The values the physics needs for one run (02_sim.js reads only these).
   runValues() {
     const v = {};
@@ -139,8 +153,11 @@ A.Eco = {
     const heightPay = Math.round(r.height * this.value('pay'));
     const record = P.runs > 0 && r.height > P.best + 0.05;
     const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;
-    const total = heightPay + r.chainPay + recordPay;
+    const base = heightPay + r.chainPay + recordPay;
+    const total = r.bonus ? Math.round(base * B.BonusPadMultiplier) : base;
+    const bonusPay = total - base;
     P.money += total;
+    P.bonusCol = this.rollBonus(P.bonusCol);
     P.best = Math.max(P.best, r.height);
     P.bestChain = Math.max(P.bestChain, r.bestChain);
     P.runs++;
@@ -149,6 +166,6 @@ A.Eco = {
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
     A.Save.write();
-    return { heightPay, recordPay, record, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, total };
   },
 };

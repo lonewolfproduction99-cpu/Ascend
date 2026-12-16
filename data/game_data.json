@@ -18,6 +18,7 @@
   "RestTime": 1,
   "MaxRunTime": 60,
   "RecordBonus": 0.25,
+  "BonusPadMultiplier": 2,
   "StartMoney": 0,
   "StartRows": 6,
   "MaxRows": 80,
@@ -225,6 +226,7 @@
  "Hints": {
   "First": "Pick a piece below, then tap a square to place it.",
   "Placed": "Tap a piece to turn it. Tap the launcher to aim. Then Launch.",
-  "Trail": "The dotted line is your last run. Put pads where the ball falls."
+  "Trail": "The dotted line is your last run. Put pads where the ball falls.",
+  "Bonus": "Land on the gold pad to double the run’s pay. It moves after every run."
  }
 }

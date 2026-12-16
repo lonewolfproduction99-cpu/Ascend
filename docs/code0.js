@@ -17,7 +17,7 @@ gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x91a330 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8eccf0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -156,7 +156,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x91a4e0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91a6b8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -186,6 +186,7 @@ A.Save = {
       pieces: [], // the track: {t: piece id, c: column, r: row, o: rotation index}
       aim: 0, // launcher angle index (Launcher.Angles)
       trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)
+      bonusCol: null, // the column of the gold bonus pad on the ground (moves after every run)
     };
   },
   load() {
@@ -205,12 +206,16 @@ A.Save = {
   // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.
   upgrade(p) {
     const f = this.fresh();
-    if (!p || typeof p !== 'object') return f;
-    const out = Object.assign(f, p);
+    const out = p && typeof p === 'object' ? Object.assign(f, p) : f;
+    if (!p || typeof p !== 'object') {
+      out.bonusCol = A.Eco.rollBonus(null);
+      return out;
+    }
     out.own = Object.assign(this.fresh().own, p.own || {});
     out.lv = Object.assign(this.fresh().lv, p.lv || {});
     out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
     out.v = A.SAVE_VERSION;
+    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < A.data.balance.Cols)) out.bonusCol = A.Eco.rollBonus(null);
     return out;
   },
   write() {
@@ -224,6 +229,7 @@ A.Save = {
   },
   reset() {
     this.profile = this.fresh();
+    this.profile.bonusCol = A.Eco.rollBonus(null);
     this.write();
   },
 };
@@ -285,6 +291,14 @@ A.Eco = {
     A.Save.write();
     return true;
   },
+  // A new column for the gold bonus pad, never the same one twice in a row. Random between runs only:
+  // the pad stays put while you build and during the run, so the physics stays predictable.
+  rollBonus(current) {
+    const cols = A.data.balance.Cols;
+    let c = Math.floor(Math.random() * cols);
+    if (c === current) c = (c + 1 + Math.floor(Math.random() * (cols - 1))) % cols;
+    return c;
+  },
   // The values the physics needs for one run (02_sim.js reads only these).
   runValues() {
     const v = {};
@@ -299,8 +313,11 @@ A.Eco = {
     const heightPay = Math.round(r.height * this.value('pay'));
     const record = P.runs > 0 && r.height > P.best + 0.05;
     const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;
-    const total = heightPay + r.chainPay + recordPay;
+    const base = heightPay + r.chainPay + recordPay;
+    const total = r.bonus ? Math.round(base * B.BonusPadMultiplier) : base;
+    const bonusPay = total - base;
     P.money += total;
+    P.bonusCol = this.rollBonus(P.bonusCol);
     P.best = Math.max(P.best, r.height);
     P.bestChain = Math.max(P.bestChain, r.bestChain);
     P.runs++;
@@ -309,12 +326,12 @@ A.Eco = {
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
     A.Save.write();
-    return { heightPay, recordPay, record, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, total };
   },
 };
 
 };
-gdjs.GameCode.userFunc0x8c0bc0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91a8f8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -352,8 +369,9 @@ A.pieceGeo = function (D, p) {
 };
 
 A.Sim = class {
-  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues()).
-  constructor(D, pieces, aim, values) {
+  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues());
+  // bonusCol: the column of the gold bonus pad on the ground (null for none).
+  constructor(D, pieces, aim, values, bonusCol) {
     this.D = D;
     this.B = D.balance;
     this.v = values;
@@ -361,6 +379,8 @@ A.Sim = class {
     const B = this.B;
     const d = A.util.dir(L.Angles[aim % L.Angles.length] || 0);
     this.R = B.BallRadius;
+    this.bonusCol = bonusCol === undefined ? null : bonusCol;
+    this.landX = null; // where the ball hit the ground
     this.dt = 1 / B.StepsPerSecond;
     this.x = L.X;
     this.y = L.Y + this.R + 4;
@@ -403,6 +423,10 @@ A.Sim = class {
   }
   height(y) {
     return Math.max(0, (y === undefined ? this.y : y) - this.R) / this.B.Cell;
+  }
+  // Did the ball land on the gold bonus pad?
+  onBonus() {
+    return this.landX !== null && this.bonusCol !== null && Math.floor(this.landX / this.B.Cell) === this.bonusCol;
   }
   chainActive() {
     return this.chain > 1 && this.t - this.lastFire < this.B.ChainWindow;
@@ -542,6 +566,8 @@ A.Sim = class {
     }
     if (this.y < R && this.t > 0.3) {
       this.y = R;
+      this.landX = this.x;
+      if (this.onBonus()) this.events.push({ t: this.t, x: this.x, y: 40, chain: 0, text: 'x' + B.BonusPadMultiplier + ' BONUS!', type: 'bonus' });
       this.finish('Hit the ground');
       return;
     }
@@ -584,7 +610,8 @@ A.Sim = class {
   finish(reason) {
     if (this.done) return;
     this.done = true;
-    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t };
+    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t,
+      landX: this.landX, bonus: this.onBonus() };
   }
   // Advances by real time (seconds); returns the number of steps taken.
   advance(seconds) {
@@ -607,7 +634,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x8c0d98 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91aad0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -779,6 +806,16 @@ A.View = class {
     w.rect(X(0), Y(0) - 12, X(ww), Y(0), '92;184;92');
     w.rect(X(0) - 10, Y(hi + 10), X(0) + 8, Y(0), '75;81;112');
     w.rect(X(ww) - 8, Y(hi + 10), X(ww) + 10, Y(0), '75;81;112');
+    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null; // the run being shown, if any
+    // ---- the gold bonus pad on the ground (flashes when the ball lands on it)
+    const bc = sim ? sim.bonusCol : A.Save.profile.bonusCol;
+    if (bc !== null && bc !== undefined) {
+      const hit = sim && sim.result && sim.result.bonus;
+      const flash = hit && Math.floor(sim.t * 8) % 2 === 0;
+      w.rect(X(bc * C + 3), Y(0) - 16, X((bc + 1) * C - 3), Y(0) + 2, flash ? '255;255;255' : '255;207;51');
+      w.rect(X(bc * C + 3), Y(0) - 16, X((bc + 1) * C - 3), Y(0) - 12, '255;240;170');
+      w.rect(X(bc * C + 3), Y(0) - 2, X((bc + 1) * C - 3), Y(0) + 2, '170;120;20');
+    }
     // ---- height ticks every 5 m, and the best height
     for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) w.rect(X(0), Y(h * C + B.BallRadius) - 2, X(12), Y(h * C + B.BallRadius) + 2, '255;255;255', 110);
     const P = A.Save.profile;
@@ -815,7 +852,6 @@ A.View = class {
       for (let i = 2; i + 1 < t.length; i += 4) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 3, '255;255;255', 170);
     }
     // ---- fan beams
-    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null;
     const fans = sim ? sim.fans : S_fans(P);
     for (const f of fans) {
       const left = f.max ? Math.max(0, f.fuel / f.max) : 1;
@@ -888,6 +924,11 @@ A.View = class {
       const [, sy] = this.toScreen(0, P.best * C + B.BallRadius);
       if (inView(sy - 18)) ui.text('Best ' + P.best.toFixed(1) + ' m', m.W - 14, sy - 18, 22, '255;207;51', 'right');
     }
+    const bc = g.sim && g.mode !== 'build' && g.mode !== 'shop' ? g.sim.bonusCol : P.bonusCol;
+    if (bc !== null && bc !== undefined) {
+      const [sx, sy] = this.toScreen((bc + 0.5) * C, 22);
+      if (sy > m.top + 16 && sy < m.H) ui.text('x' + B.BonusPadMultiplier, sx, sy, 28, '255;207;51', 'center', 0, { outline: true });
+    }
     if (g.mode === 'build' || g.mode === 'shop') {
       const [, sy] = this.toScreen(0, B.Base + (P.rows + 0.5) * C);
       const price = A.Eco.rowPrice();
@@ -911,7 +952,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x92a280 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8c0b58 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1049,7 +1090,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x92a430 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8c0d30 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1200,7 +1241,7 @@ A.Game = class {
 
   // ---------------------------------------------------------------- run
   startRun() {
-    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues());
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol);
     this.buildCam = this.cam;
     this.pay = null;
     this.doneFor = 0;
@@ -1260,6 +1301,7 @@ A.Game = class {
     if (this.mode !== 'build') return '';
     if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
     if (P.runs < 3) return Hn.Trail || '';
+    if (P.runs < 6) return Hn.Bonus || '';
     return '';
   }
   drawTray() {
@@ -1313,19 +1355,23 @@ A.Game = class {
     const pay = this.pay;
     ui.sheet();
     ui.rect(0, 0, W, H, '11;14;32', 170);
-    const h = 830;
+    const h = 950;
     const y0 = H - h;
     ui.round(0, y0, W, h + 40, 36, T.panel);
     const x = 32;
     ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
     ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
-    if (pay.record) ui.text('New best height!', x, y0 + 190, 30, T.accent, 'left');
+    const notes = [];
+    if (pay.record) notes.push('New best height!');
+    if (pay.bonus) notes.push('Landed on the bonus pad!');
+    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 190, 30, T.accent, 'left', W - 2 * x);
     const rows = [
       ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
       ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
     ];
     if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
-    let y = y0 + 240;
+    if (pay.bonusPay) rows.push(['Bonus pad', 'Landed on the gold pad: pay x' + A.data.balance.BonusPadMultiplier, pay.bonusPay]);
+    let y = y0 + 236;
     for (const [name, sub, v] of rows) {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
       ui.text(name, x, y + 34, 30, T.ink, 'left');
@@ -1419,6 +1465,7 @@ A.Game = class {
       own: { ...P.own },
       lv: { ...P.lv },
       aim: P.aim,
+      bonusCol: P.bonusCol,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,
@@ -1428,7 +1475,7 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x8c2978 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8eece0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -1439,7 +1486,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x91a330(runtimeScene);
+gdjs.GameCode.userFunc0x8eccf0(runtimeScene);
 
 }
 
@@ -1447,7 +1494,7 @@ gdjs.GameCode.userFunc0x91a330(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91a4e0(runtimeScene);
+gdjs.GameCode.userFunc0x91a6b8(runtimeScene);
 
 }
 
@@ -1455,7 +1502,7 @@ gdjs.GameCode.userFunc0x91a4e0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c0bc0(runtimeScene);
+gdjs.GameCode.userFunc0x91a8f8(runtimeScene);
 
 }
 
@@ -1463,7 +1510,7 @@ gdjs.GameCode.userFunc0x8c0bc0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c0d98(runtimeScene);
+gdjs.GameCode.userFunc0x91aad0(runtimeScene);
 
 }
 
@@ -1471,7 +1518,7 @@ gdjs.GameCode.userFunc0x8c0d98(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x92a280(runtimeScene);
+gdjs.GameCode.userFunc0x8c0b58(runtimeScene);
 
 }
 
@@ -1479,7 +1526,7 @@ gdjs.GameCode.userFunc0x92a280(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x92a430(runtimeScene);
+gdjs.GameCode.userFunc0x8c0d30(runtimeScene);
 
 }
 
@@ -1487,12 +1534,12 @@ gdjs.GameCode.userFunc0x92a430(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c2978(runtimeScene);
+gdjs.GameCode.userFunc0x8eece0(runtimeScene);
 
 }
 
 
-};gdjs.GameCode.userFunc0x8ecb50 = function GDJSInlineCode(runtimeScene) {
+};gdjs.GameCode.userFunc0x8c7090 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -1518,7 +1565,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x8ecb50(runtimeScene);
+gdjs.GameCode.userFunc0x8c7090(runtimeScene);
 
 }
 

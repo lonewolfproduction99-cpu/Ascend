@@ -11,6 +11,9 @@ Ascend is a portrait mobile game made with GDevelop 5. You build a contraption o
 - **Loop:** build → run → result → build, and a shop. Placeholder art; the name is final.
 - **Once per run:** every piece except the ramp fires once per run (fans run until their fuel is spent). This rule stops endless loops and makes it a Rube Goldberg puzzle.
 - **Last run:** the last run's path is drawn dotted while building.
+- **Gold bonus pad:** a gold pad sits on the ground in one column (`profile.bonusCol`). If the ball hits the ground there, the run pays `Balance.BonusPadMultiplier` (×2).
+  - The column is rolled with `A.Eco.rollBonus` after every run, never the same twice in a row.
+  - It is random only between runs. During a build and its run it stays put, so the physics stays deterministic. `A.Sim` takes it as `bonusCol`, and `result.bonus` / `landX` record the landing.
 - **Tests:** `smoke` scenario plus `tools/sim/run.js` checks.
 
 ## Architecture

@@ -168,6 +168,16 @@ A.View = class {
     w.rect(X(0), Y(0) - 12, X(ww), Y(0), '92;184;92');
     w.rect(X(0) - 10, Y(hi + 10), X(0) + 8, Y(0), '75;81;112');
     w.rect(X(ww) - 8, Y(hi + 10), X(ww) + 10, Y(0), '75;81;112');
+    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null; // the run being shown, if any
+    // ---- the gold bonus pad on the ground (flashes when the ball lands on it)
+    const bc = sim ? sim.bonusCol : A.Save.profile.bonusCol;
+    if (bc !== null && bc !== undefined) {
+      const hit = sim && sim.result && sim.result.bonus;
+      const flash = hit && Math.floor(sim.t * 8) % 2 === 0;
+      w.rect(X(bc * C + 3), Y(0) - 16, X((bc + 1) * C - 3), Y(0) + 2, flash ? '255;255;255' : '255;207;51');
+      w.rect(X(bc * C + 3), Y(0) - 16, X((bc + 1) * C - 3), Y(0) - 12, '255;240;170');
+      w.rect(X(bc * C + 3), Y(0) - 2, X((bc + 1) * C - 3), Y(0) + 2, '170;120;20');
+    }
     // ---- height ticks every 5 m, and the best height
     for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) w.rect(X(0), Y(h * C + B.BallRadius) - 2, X(12), Y(h * C + B.BallRadius) + 2, '255;255;255', 110);
     const P = A.Save.profile;
@@ -204,7 +214,6 @@ A.View = class {
       for (let i = 2; i + 1 < t.length; i += 4) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 3, '255;255;255', 170);
     }
     // ---- fan beams
-    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null;
     const fans = sim ? sim.fans : S_fans(P);
     for (const f of fans) {
       const left = f.max ? Math.max(0, f.fuel / f.max) : 1;
@@ -276,6 +285,11 @@ A.View = class {
     if (P.best > 0) {
       const [, sy] = this.toScreen(0, P.best * C + B.BallRadius);
       if (inView(sy - 18)) ui.text('Best ' + P.best.toFixed(1) + ' m', m.W - 14, sy - 18, 22, '255;207;51', 'right');
+    }
+    const bc = g.sim && g.mode !== 'build' && g.mode !== 'shop' ? g.sim.bonusCol : P.bonusCol;
+    if (bc !== null && bc !== undefined) {
+      const [sx, sy] = this.toScreen((bc + 0.5) * C, 22);
+      if (sy > m.top + 16 && sy < m.H) ui.text('x' + B.BonusPadMultiplier, sx, sy, 28, '255;207;51', 'center', 0, { outline: true });
     }
     if (g.mode === 'build' || g.mode === 'shop') {
       const [, sy] = this.toScreen(0, B.Base + (P.rows + 0.5) * C);

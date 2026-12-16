@@ -18,8 +18,8 @@ function values(levels) {
   for (const u of D.upgrades) v[u.Id] = u.Base + u.PerLevel * ((levels || {})[u.Id] || 0);
   return v;
 }
-function run(pieces, aim, levels) {
-  const sim = new A.Sim(D, pieces, aim || 0, values(levels));
+function run(pieces, aim, levels, bonusCol) {
+  const sim = new A.Sim(D, pieces, aim || 0, values(levels), bonusCol === undefined ? null : bonusCol);
   return sim.runToEnd();
 }
 
@@ -48,6 +48,13 @@ const stronger = run([{ t: 'pad', c: 5, r: 0, o: 0 }], 0, { pad: 4 });
 check('pad upgrades lift the ball higher', stronger.height > onePad.height, fmt(stronger));
 const fan = run([{ t: 'fan', c: 3, r: 0, o: 0 }], 2);
 check('a fan over the launcher pushes the ball up', fan.height > empty.height, fmt(fan));
+// The gold bonus pad: landing in its column counts, any other column does not.
+const landCol = Math.floor(empty.landX / D.balance.Cell);
+check('the ball lands somewhere on the ground', empty.landX !== null && landCol >= 0 && landCol < D.balance.Cols, 'x ' + Math.round(empty.landX) + ', column ' + landCol);
+check('landing on the bonus pad counts', run([], 0, null, landCol).bonus === true);
+check('landing beside the bonus pad does not', run([], 0, null, (landCol + 1) % D.balance.Cols).bonus === false);
+check('no bonus pad, no bonus', run([]).bonus === false);
+check('the bonus pad does not change the flight', run([], 0, null, landCol).height === empty.height);
 // Every piece type, every rotation, in every cell of a small tower: the run must always end.
 let ended = 0;
 let total = 0;

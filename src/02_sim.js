@@ -34,8 +34,9 @@ A.pieceGeo = function (D, p) {
 };
 
 A.Sim = class {
-  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues()).
-  constructor(D, pieces, aim, values) {
+  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues());
+  // bonusCol: the column of the gold bonus pad on the ground (null for none).
+  constructor(D, pieces, aim, values, bonusCol) {
     this.D = D;
     this.B = D.balance;
     this.v = values;
@@ -43,6 +44,8 @@ A.Sim = class {
     const B = this.B;
     const d = A.util.dir(L.Angles[aim % L.Angles.length] || 0);
     this.R = B.BallRadius;
+    this.bonusCol = bonusCol === undefined ? null : bonusCol;
+    this.landX = null; // where the ball hit the ground
     this.dt = 1 / B.StepsPerSecond;
     this.x = L.X;
     this.y = L.Y + this.R + 4;
@@ -85,6 +88,10 @@ A.Sim = class {
   }
   height(y) {
     return Math.max(0, (y === undefined ? this.y : y) - this.R) / this.B.Cell;
+  }
+  // Did the ball land on the gold bonus pad?
+  onBonus() {
+    return this.landX !== null && this.bonusCol !== null && Math.floor(this.landX / this.B.Cell) === this.bonusCol;
   }
   chainActive() {
     return this.chain > 1 && this.t - this.lastFire < this.B.ChainWindow;
@@ -224,6 +231,8 @@ A.Sim = class {
     }
     if (this.y < R && this.t > 0.3) {
       this.y = R;
+      this.landX = this.x;
+      if (this.onBonus()) this.events.push({ t: this.t, x: this.x, y: 40, chain: 0, text: 'x' + B.BonusPadMultiplier + ' BONUS!', type: 'bonus' });
       this.finish('Hit the ground');
       return;
     }
@@ -266,7 +275,8 @@ A.Sim = class {
   finish(reason) {
     if (this.done) return;
     this.done = true;
-    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t };
+    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t,
+      landX: this.landX, bonus: this.onBonus() };
   }
   // Advances by real time (seconds); returns the number of steps taken.
   advance(seconds) {

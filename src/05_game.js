@@ -147,7 +147,7 @@ A.Game = class {
 
   // ---------------------------------------------------------------- run
   startRun() {
-    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues());
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol);
     this.buildCam = this.cam;
     this.pay = null;
     this.doneFor = 0;
@@ -207,6 +207,7 @@ A.Game = class {
     if (this.mode !== 'build') return '';
     if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
     if (P.runs < 3) return Hn.Trail || '';
+    if (P.runs < 6) return Hn.Bonus || '';
     return '';
   }
   drawTray() {
@@ -260,19 +261,23 @@ A.Game = class {
     const pay = this.pay;
     ui.sheet();
     ui.rect(0, 0, W, H, '11;14;32', 170);
-    const h = 830;
+    const h = 950;
     const y0 = H - h;
     ui.round(0, y0, W, h + 40, 36, T.panel);
     const x = 32;
     ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
     ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
-    if (pay.record) ui.text('New best height!', x, y0 + 190, 30, T.accent, 'left');
+    const notes = [];
+    if (pay.record) notes.push('New best height!');
+    if (pay.bonus) notes.push('Landed on the bonus pad!');
+    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 190, 30, T.accent, 'left', W - 2 * x);
     const rows = [
       ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
       ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
     ];
     if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
-    let y = y0 + 240;
+    if (pay.bonusPay) rows.push(['Bonus pad', 'Landed on the gold pad: pay x' + A.data.balance.BonusPadMultiplier, pay.bonusPay]);
+    let y = y0 + 236;
     for (const [name, sub, v] of rows) {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
       ui.text(name, x, y + 34, 30, T.ink, 'left');
@@ -366,6 +371,7 @@ A.Game = class {
       own: { ...P.own },
       lv: { ...P.lv },
       aim: P.aim,
+      bonusCol: P.bonusCol,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,

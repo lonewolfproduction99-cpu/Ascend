@@ -4,12 +4,19 @@ module.exports = async ({ drag, shot, tap, tapLabel, tapWorld, state, waitFor, a
   assert(s.mode === 'build' && s.runs === 0, 'starts in build mode with a fresh save');
   await shot('01_start');
 
-  // An empty track: the ball goes up and lands near the launcher.
+  // An empty track: the ball goes up and lands near the launcher (column 5).
+  // Put the gold bonus pad there for this first run (test set-up), to check the doubled pay.
+  assert(Number.isInteger(s.bonusCol) && s.bonusCol >= 0 && s.bonusCol < 7, 'a fresh save has a bonus pad (column ' + s.bonusCol + ')');
+  await evalG(() => { gdjs.Ascend.Save.profile.bonusCol = 5; });
+  await sleep(300);
+  await shot('01b_bonus_pad');
   await tapLabel('launch');
   await waitFor(() => gdjs.Ascend.game.mode === 'result');
   s = await state();
   assert(s.sim.result.height > 3 && s.sim.result.height < 6, 'empty track reaches ' + s.sim.result.height.toFixed(2) + ' m');
   assert(s.money === s.pay.total && s.money > 0, 'the run paid ' + s.money);
+  assert(s.pay.bonus && s.pay.total === 2 * (s.pay.heightPay + s.sim.result.chainPay + s.pay.recordPay), 'landing on the bonus pad doubled the pay to ' + s.pay.total);
+  assert(Number.isInteger(s.bonusCol) && s.bonusCol !== 5, 'the bonus pad moved for the next run (now column ' + s.bonusCol + ')');
   await shot('02_result_empty');
   await tapLabel('back');
 
