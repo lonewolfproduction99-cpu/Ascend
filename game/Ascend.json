@@ -1,0 +1,1913 @@
+{
+ "firstLayout": "Game",
+ "gdVersion": {
+  "build": 285,
+  "major": 5,
+  "minor": 6,
+  "revision": 0
+ },
+ "properties": {
+  "adaptGameResolutionAtRuntime": true,
+  "antialiasingMode": "MSAA",
+  "antialisingEnabledOnMobile": false,
+  "folderProject": false,
+  "orientation": "portrait",
+  "packageName": "com.lonewolfproduction.ascend",
+  "pixelsRounding": false,
+  "projectUuid": "0b09a342-aa91-5951-be8a-38292ef1b669",
+  "scaleMode": "linear",
+  "sizeOnStartupMode": "adaptWidth",
+  "templateSlug": "",
+  "useDeprecatedZeroAsDefaultStringVariable": false,
+  "version": "0.1.0",
+  "name": "Ascend",
+  "description": "Build a contraption of ramps, pads and cannons, then watch it fling the ball sky-high.",
+  "author": "",
+  "windowWidth": 720,
+  "windowHeight": 1280,
+  "latestCompilationDirectory": "",
+  "maxFPS": 60,
+  "minFPS": 20,
+  "verticalSync": false,
+  "platformSpecificAssets": {},
+  "loadingScreen": {
+   "backgroundColor": 922150,
+   "backgroundFadeInDuration": 0.2,
+   "backgroundImageResourceName": "",
+   "gdevelopLogoStyle": "light",
+   "logoAndProgressFadeInDuration": 0.2,
+   "logoAndProgressLogoFadeInDelay": 0.2,
+   "minDuration": 1,
+   "progressBarColor": 16764723,
+   "progressBarHeight": 16,
+   "progressBarMaxWidth": 300,
+   "progressBarMinWidth": 40,
+   "progressBarWidthPercent": 40,
+   "showGDevelopSplash": true,
+   "showProgressBar": true
+  },
+  "watermark": {
+   "placement": "bottom-left",
+   "showWatermark": false
+  },
+  "authorIds": [],
+  "authorUsernames": [],
+  "categories": [
+   "casual"
+  ],
+  "playableDevices": [
+   "mobile"
+  ],
+  "extensionProperties": [],
+  "platforms": [
+   {
+    "name": "GDevelop JS platform"
+   }
+  ],
+  "currentPlatform": "GDevelop JS platform"
+ },
+ "resources": {
+  "resources": [
+   {
+    "file": "assets/sprites/ball.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "ball.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/launcher_barrel.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "launcher_barrel.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/launcher_base.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "launcher_base.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_booster.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_booster.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_bumper.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_bumper.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_cannon.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_cannon.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_fan.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_fan.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_pad.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_pad.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/sprites/piece_ramp.png",
+    "kind": "image",
+    "metadata": "",
+    "name": "piece_ramp.png",
+    "smoothed": true,
+    "userAdded": true
+   },
+   {
+    "file": "assets/fonts/Fredoka-SemiBold.ttf",
+    "kind": "font",
+    "metadata": "",
+    "name": "Fredoka-SemiBold.ttf",
+    "userAdded": true
+   }
+  ]
+ },
+ "objects": [],
+ "objectsFolderStructure": {
+  "folderName": "__ROOT",
+  "children": []
+ },
+ "objectsGroups": [],
+ "variables": [
+  {
+   "name": "Balance",
+   "type": "structure",
+   "children": [
+    {
+     "name": "Cell",
+     "type": "number",
+     "value": 50
+    },
+    {
+     "name": "Cols",
+     "type": "number",
+     "value": 7
+    },
+    {
+     "name": "Base",
+     "type": "number",
+     "value": 60
+    },
+    {
+     "name": "BallRadius",
+     "type": "number",
+     "value": 9
+    },
+    {
+     "name": "Gravity",
+     "type": "number",
+     "value": 900
+    },
+    {
+     "name": "StepsPerSecond",
+     "type": "number",
+     "value": 240
+    },
+    {
+     "name": "MaxSpeed",
+     "type": "number",
+     "value": 2400
+    },
+    {
+     "name": "WallBounce",
+     "type": "number",
+     "value": 0.6
+    },
+    {
+     "name": "RampBounce",
+     "type": "number",
+     "value": 0.45
+    },
+    {
+     "name": "PlateBounce",
+     "type": "number",
+     "value": 0.3
+    },
+    {
+     "name": "FanForce",
+     "type": "number",
+     "value": 1700
+    },
+    {
+     "name": "FanRange",
+     "type": "number",
+     "value": 4
+    },
+    {
+     "name": "CannonHold",
+     "type": "number",
+     "value": 0.35
+    },
+    {
+     "name": "ChainWindow",
+     "type": "number",
+     "value": 2.5
+    },
+    {
+     "name": "StallTime",
+     "type": "number",
+     "value": 7
+    },
+    {
+     "name": "RestTime",
+     "type": "number",
+     "value": 1
+    },
+    {
+     "name": "MaxRunTime",
+     "type": "number",
+     "value": 60
+    },
+    {
+     "name": "RecordBonus",
+     "type": "number",
+     "value": 0.25
+    },
+    {
+     "name": "StartMoney",
+     "type": "number",
+     "value": 0
+    },
+    {
+     "name": "StartRows",
+     "type": "number",
+     "value": 6
+    },
+    {
+     "name": "MaxRows",
+     "type": "number",
+     "value": 80
+    },
+    {
+     "name": "RowPriceBase",
+     "type": "number",
+     "value": 25
+    },
+    {
+     "name": "RowPriceGrowth",
+     "type": "number",
+     "value": 1.28
+    },
+    {
+     "name": "PiecePriceGrowth",
+     "type": "number",
+     "value": 1.2
+    },
+    {
+     "name": "UpgradePriceGrowth",
+     "type": "number",
+     "value": 1.55
+    },
+    {
+     "name": "MaxLevel",
+     "type": "number",
+     "value": 12
+    },
+    {
+     "name": "TestCash",
+     "type": "number",
+     "value": 500
+    },
+    {
+     "name": "DragStart",
+     "type": "number",
+     "value": 14
+    },
+    {
+     "name": "GhostTapMs",
+     "type": "number",
+     "value": 350
+    },
+    {
+     "name": "TouchMouseMs",
+     "type": "number",
+     "value": 800
+    }
+   ]
+  },
+  {
+   "name": "Launcher",
+   "type": "structure",
+   "children": [
+    {
+     "name": "X",
+     "type": "number",
+     "value": 175
+    },
+    {
+     "name": "Y",
+     "type": "number",
+     "value": 14
+    },
+    {
+     "name": "Angles",
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 8
+      },
+      {
+       "type": "number",
+       "value": 16
+      },
+      {
+       "type": "number",
+       "value": 0
+      },
+      {
+       "type": "number",
+       "value": -8
+      },
+      {
+       "type": "number",
+       "value": -16
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pieces",
+   "type": "array",
+   "children": [
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "ramp"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Ramp"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 15
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 1
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 45
+        },
+        {
+         "type": "number",
+         "value": -45
+        },
+        {
+         "type": "number",
+         "value": 0
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "176;137;104"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Passive slope. Never wears out."
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "pad"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Jump pad"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 30
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 2
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 0
+        },
+        {
+         "type": "number",
+         "value": 25
+        },
+        {
+         "type": "number",
+         "value": -25
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "67;196;90"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Launches the ball that lands on it. Once per run."
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "bumper"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Bumper"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 45
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 0
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 0
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "255;77;77"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Kicks the ball away fast. Once per run."
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "booster"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Booster"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 60
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 0
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 0
+        },
+        {
+         "type": "number",
+         "value": 45
+        },
+        {
+         "type": "number",
+         "value": 90
+        },
+        {
+         "type": "number",
+         "value": -90
+        },
+        {
+         "type": "number",
+         "value": -45
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "255;157;46"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Speeds the ball up as it passes. Once per run."
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "fan"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Fan"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 90
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 0
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 0
+        },
+        {
+         "type": "number",
+         "value": 30
+        },
+        {
+         "type": "number",
+         "value": -30
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "60;195;255"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Blows the ball until its fuel runs out."
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "cannon"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Cannon"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 150
+      },
+      {
+       "name": "StartOwned",
+       "type": "number",
+       "value": 0
+      },
+      {
+       "name": "Rotations",
+       "type": "array",
+       "children": [
+        {
+         "type": "number",
+         "value": 0
+        },
+        {
+         "type": "number",
+         "value": 30
+        },
+        {
+         "type": "number",
+         "value": 60
+        },
+        {
+         "type": "number",
+         "value": 90
+        },
+        {
+         "type": "number",
+         "value": -90
+        },
+        {
+         "type": "number",
+         "value": -60
+        },
+        {
+         "type": "number",
+         "value": -30
+        }
+       ]
+      },
+      {
+       "name": "Color",
+       "type": "string",
+       "value": "155;107;255"
+      },
+      {
+       "name": "Info",
+       "type": "string",
+       "value": "Catches the ball and fires it. Once per run."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Upgrades",
+   "type": "array",
+   "children": [
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "launch"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Launcher power"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 30
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 600
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 70
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "{v} speed"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "pad"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Pad power"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 35
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 780
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 70
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "{v} speed"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "bumper"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Bumper kick"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 45
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 650
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 60
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "{v} speed"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "booster"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Booster push"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 50
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 380
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 45
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "+{v} speed"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "fan"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Fan fuel"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 60
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 1
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 0.25
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "{v} s"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 2
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "cannon"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Cannon power"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 70
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 950
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 80
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "{v} speed"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "chain"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Chain bonus"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 40
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 5
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 2
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "${v} per link"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "type": "structure",
+     "children": [
+      {
+       "name": "Id",
+       "type": "string",
+       "value": "pay"
+      },
+      {
+       "name": "Name",
+       "type": "string",
+       "value": "Height pay"
+      },
+      {
+       "name": "Price",
+       "type": "number",
+       "value": 40
+      },
+      {
+       "name": "Base",
+       "type": "number",
+       "value": 3
+      },
+      {
+       "name": "PerLevel",
+       "type": "number",
+       "value": 0.6
+      },
+      {
+       "name": "Format",
+       "type": "string",
+       "value": "${v} per m"
+      },
+      {
+       "name": "Decimals",
+       "type": "number",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Sky",
+   "type": "array",
+   "children": [
+    {
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 0
+      },
+      {
+       "type": "string",
+       "value": "154;216;255"
+      }
+     ]
+    },
+    {
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 30
+      },
+      {
+       "type": "string",
+       "value": "91;143;224"
+      }
+     ]
+    },
+    {
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 70
+      },
+      {
+       "type": "string",
+       "value": "43;58;122"
+      }
+     ]
+    },
+    {
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 120
+      },
+      {
+       "type": "string",
+       "value": "11;15;42"
+      }
+     ]
+    },
+    {
+     "type": "array",
+     "children": [
+      {
+       "type": "number",
+       "value": 220
+      },
+      {
+       "type": "string",
+       "value": "2;3;8"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hints",
+   "type": "structure",
+   "children": [
+    {
+     "name": "First",
+     "type": "string",
+     "value": "Pick a piece below, then tap a square to place it."
+    },
+    {
+     "name": "Placed",
+     "type": "string",
+     "value": "Tap a piece to turn it. Tap the launcher to aim. Then Launch."
+    },
+    {
+     "name": "Trail",
+     "type": "string",
+     "value": "The dotted line is your last run. Put pads where the ball falls."
+    }
+   ]
+  }
+ ],
+ "layouts": [
+  {
+   "b": 38,
+   "v": 22,
+   "r": 14,
+   "disableInputWhenNotFocused": true,
+   "mangledName": "Game",
+   "name": "Game",
+   "standardSortMethod": true,
+   "stopSoundsOnStartup": true,
+   "title": "",
+   "uiSettings": {
+    "grid": false,
+    "gridType": "rectangular",
+    "gridWidth": 32,
+    "gridHeight": 32,
+    "gridDepth": 32,
+    "gridOffsetX": 0,
+    "gridOffsetY": 0,
+    "gridOffsetZ": 0,
+    "gridColor": 10401023,
+    "gridAlpha": 0.8,
+    "snap": false,
+    "zoomFactor": 0.6,
+    "windowMask": false,
+    "selectedLayer": "",
+    "gameEditorMode": "instances-editor"
+   },
+   "objectsGroups": [],
+   "variables": [],
+   "instances": [],
+   "objects": [
+    {
+     "assetStoreId": "",
+     "name": "SkyPaint",
+     "persistentUuid": "340297d7-ecbb-56bc-ba38-713a46f4c268",
+     "type": "PrimitiveDrawing::Drawer",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "fillColor": {
+      "r": 255,
+      "g": 255,
+      "b": 255
+     },
+     "outlineColor": {
+      "r": 0,
+      "g": 0,
+      "b": 0
+     },
+     "fillOpacity": 255,
+     "outlineOpacity": 255,
+     "outlineSize": 0,
+     "absoluteCoordinates": true,
+     "clearBetweenFrames": true,
+     "antialiasing": "medium"
+    },
+    {
+     "assetStoreId": "",
+     "name": "WorldPaint",
+     "persistentUuid": "c51a7d4d-67c7-5ccc-88f6-3398cff97d0b",
+     "type": "PrimitiveDrawing::Drawer",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "fillColor": {
+      "r": 255,
+      "g": 255,
+      "b": 255
+     },
+     "outlineColor": {
+      "r": 0,
+      "g": 0,
+      "b": 0
+     },
+     "fillOpacity": 255,
+     "outlineOpacity": 255,
+     "outlineSize": 0,
+     "absoluteCoordinates": true,
+     "clearBetweenFrames": true,
+     "antialiasing": "medium"
+    },
+    {
+     "assetStoreId": "",
+     "name": "UiPaint",
+     "persistentUuid": "228dc1f2-0e03-551f-b990-8dcbf40972cd",
+     "type": "PrimitiveDrawing::Drawer",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "fillColor": {
+      "r": 255,
+      "g": 255,
+      "b": 255
+     },
+     "outlineColor": {
+      "r": 0,
+      "g": 0,
+      "b": 0
+     },
+     "fillOpacity": 255,
+     "outlineOpacity": 255,
+     "outlineSize": 0,
+     "absoluteCoordinates": true,
+     "clearBetweenFrames": true,
+     "antialiasing": "medium"
+    },
+    {
+     "assetStoreId": "",
+     "name": "Piece",
+     "persistentUuid": "c2d65eac-f262-5c0d-ac55-c3d78affc08f",
+     "type": "Sprite",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "adaptCollisionMaskAutomatically": false,
+     "updateIfNotVisible": false,
+     "animations": [
+      {
+       "name": "ramp",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_ramp.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 64,
+            "y": 9
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "pad",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_pad.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 50,
+            "y": 50
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "bumper",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_bumper.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 30,
+            "y": 30
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "booster",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_booster.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 36,
+            "y": 36
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "fan",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_fan.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 50,
+            "y": 50
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "cannon",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "piece_cannon.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 50,
+            "y": 50
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "assetStoreId": "",
+     "name": "Ball",
+     "persistentUuid": "26710b9d-2a33-50a1-9223-8570581de38f",
+     "type": "Sprite",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "adaptCollisionMaskAutomatically": false,
+     "updateIfNotVisible": false,
+     "animations": [
+      {
+       "name": "",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "ball.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 20,
+            "y": 20
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "assetStoreId": "",
+     "name": "Launcher",
+     "persistentUuid": "e8814082-39f9-5955-9b93-45b6cc58cd7a",
+     "type": "Sprite",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "adaptCollisionMaskAutomatically": false,
+     "updateIfNotVisible": false,
+     "animations": [
+      {
+       "name": "base",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "launcher_base.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 42,
+            "y": 30
+           },
+           "centerPoint": {
+            "automatic": true,
+            "name": "centre",
+            "x": 0,
+            "y": 0
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "barrel",
+       "useMultipleDirections": false,
+       "directions": [
+        {
+         "looping": false,
+         "timeBetweenFrames": 1,
+         "sprites": [
+          {
+           "hasCustomCollisionMask": false,
+           "image": "launcher_barrel.png",
+           "points": [],
+           "originPoint": {
+            "name": "origine",
+            "x": 15,
+            "y": 46
+           },
+           "centerPoint": {
+            "automatic": false,
+            "name": "centre",
+            "x": 15,
+            "y": 46
+           },
+           "customCollisionMask": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "assetStoreId": "",
+     "name": "UiText",
+     "persistentUuid": "e8f74888-7bc9-5fc6-9637-1ed11d3723cf",
+     "type": "TextObject::Text",
+     "variables": [],
+     "effects": [],
+     "behaviors": [],
+     "bold": false,
+     "italic": false,
+     "smoothed": true,
+     "underlined": false,
+     "string": "Text",
+     "font": "Fredoka-SemiBold.ttf",
+     "textAlignment": "left",
+     "characterSize": 32,
+     "color": {
+      "r": 255,
+      "g": 255,
+      "b": 255
+     },
+     "content": {
+      "bold": false,
+      "isOutlineEnabled": false,
+      "isShadowEnabled": false,
+      "italic": false,
+      "outlineColor": "20;16;30",
+      "outlineThickness": 4,
+      "shadowAngle": 90,
+      "shadowBlurRadius": 0,
+      "shadowColor": "0;0;0",
+      "shadowDistance": 3,
+      "shadowOpacity": 160,
+      "smoothed": true,
+      "underlined": false,
+      "text": "Text",
+      "font": "Fredoka-SemiBold.ttf",
+      "textAlignment": "left",
+      "verticalTextAlignment": "top",
+      "characterSize": 32,
+      "lineHeight": 0,
+      "color": "255;255;255"
+     }
+    }
+   ],
+   "objectsFolderStructure": {
+    "folderName": "__ROOT",
+    "children": [
+     {
+      "objectName": "SkyPaint"
+     },
+     {
+      "objectName": "WorldPaint"
+     },
+     {
+      "objectName": "UiPaint"
+     },
+     {
+      "objectName": "Piece"
+     },
+     {
+      "objectName": "Ball"
+     },
+     {
+      "objectName": "Launcher"
+     },
+     {
+      "objectName": "UiText"
+     }
+    ]
+   },
+   "events": [
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "ASCEND — the game scene.\nGame data (pieces, upgrades, balance) is in the project's global variables. The game systems are in the external events \"Systems\"."
+    },
+    {
+     "type": "BuiltinCommonInstructions::Standard",
+     "conditions": [
+      {
+       "type": {
+        "value": "SceneJustBegins"
+       },
+       "parameters": [
+        ""
+       ]
+      }
+     ],
+     "actions": [],
+     "events": [
+      {
+       "type": "BuiltinCommonInstructions::Link",
+       "include": {
+        "includeConfig": 0
+       },
+       "target": "Systems"
+      },
+      {
+       "type": "BuiltinCommonInstructions::JsCode",
+       "inlineCode": "// Start the game once every system above is defined.\nruntimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);\n",
+       "parameterObjects": "",
+       "useStrict": true,
+       "eventsSheetExpanded": false
+      }
+     ]
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "Every frame: input, physics, drawing. Then your own events (external events \"MyEvents\")."
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "const game = runtimeScene.__ascend;\nif (game) game.update();\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Link",
+     "include": {
+      "includeConfig": 0
+     },
+     "target": "MyEvents"
+    }
+   ],
+   "layers": [
+    {
+     "ambientLightColorB": 200,
+     "ambientLightColorG": 200,
+     "ambientLightColorR": 200,
+     "camera2DPlaneMaxDrawingDistance": 5000,
+     "camera3DFarPlaneDistance": 10000,
+     "camera3DFieldOfView": 45,
+     "camera3DNearPlaneDistance": 3,
+     "cameraType": "",
+     "followBaseLayerCamera": false,
+     "isLightingLayer": false,
+     "isLocked": false,
+     "name": "Sky",
+     "renderingType": "2d",
+     "visibility": true,
+     "cameras": [
+      {
+       "defaultSize": true,
+       "defaultViewport": true,
+       "height": 0,
+       "viewportBottom": 1,
+       "viewportLeft": 0,
+       "viewportRight": 1,
+       "viewportTop": 0,
+       "width": 0
+      }
+     ],
+     "effects": []
+    },
+    {
+     "ambientLightColorB": 200,
+     "ambientLightColorG": 200,
+     "ambientLightColorR": 200,
+     "camera2DPlaneMaxDrawingDistance": 5000,
+     "camera3DFarPlaneDistance": 10000,
+     "camera3DFieldOfView": 45,
+     "camera3DNearPlaneDistance": 3,
+     "cameraType": "",
+     "followBaseLayerCamera": false,
+     "isLightingLayer": false,
+     "isLocked": false,
+     "name": "",
+     "renderingType": "2d",
+     "visibility": true,
+     "cameras": [
+      {
+       "defaultSize": true,
+       "defaultViewport": true,
+       "height": 0,
+       "viewportBottom": 1,
+       "viewportLeft": 0,
+       "viewportRight": 1,
+       "viewportTop": 0,
+       "width": 0
+      }
+     ],
+     "effects": []
+    },
+    {
+     "ambientLightColorB": 200,
+     "ambientLightColorG": 200,
+     "ambientLightColorR": 200,
+     "camera2DPlaneMaxDrawingDistance": 5000,
+     "camera3DFarPlaneDistance": 10000,
+     "camera3DFieldOfView": 45,
+     "camera3DNearPlaneDistance": 3,
+     "cameraType": "",
+     "followBaseLayerCamera": false,
+     "isLightingLayer": false,
+     "isLocked": false,
+     "name": "UI",
+     "renderingType": "2d",
+     "visibility": true,
+     "cameras": [
+      {
+       "defaultSize": true,
+       "defaultViewport": true,
+       "height": 0,
+       "viewportBottom": 1,
+       "viewportLeft": 0,
+       "viewportRight": 1,
+       "viewportTop": 0,
+       "width": 0
+      }
+     ],
+     "effects": []
+    }
+   ],
+   "behaviorsSharedData": []
+  }
+ ],
+ "externalEvents": [
+  {
+   "associatedLayout": "Game",
+   "lastChangeTimeStamp": 0,
+   "name": "Systems",
+   "events": [
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "ASCEND GAME SYSTEMS.\nEach JavaScript block below is one source file (src/*.js). You can edit them here; then run tools/sync_from_gdevelop.py so the repository gets your changes."
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/00_core.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: core (namespace, data, utilities, viewport, input) =====\n// Every file in src/ becomes one JavaScript event of the external events sheet \"Systems\"\n// (tools/build_project.py), in file-name order. They share the gdjs.Ascend namespace.\n// The physics (02_sim.js) uses no GDevelop API, so tools/sim/run.js can run it in Node.\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\n// ----- Game data: the project's global variables (editable in GDevelop: Project manager > Global variables) -----\nA.loadData = function (runtimeScene) {\n  const gv = runtimeScene.getGame().getVariables();\n  const read = (name, def) => (gv.has(name) ? gv.get(name).toJSObject() : def);\n  A.data = A.prepareData({\n    balance: read('Balance', {}),\n    launcher: read('Launcher', {}),\n    pieces: read('Pieces', []),\n    upgrades: read('Upgrades', []),\n    sky: read('Sky', []),\n    hints: read('Hints', {}),\n  });\n  return A.data;\n};\n// Lookups by id (shared with the Node tools, which pass the raw JSON tables).\nA.prepareData = function (d) {\n  d.piece = {};\n  for (const p of d.pieces) d.piece[p.Id] = p;\n  d.upgrade = {};\n  for (const u of d.upgrades) d.upgrade[u.Id] = u;\n  return d;\n};\n\nA.util = {\n  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),\n  lerp: (a, b, t) => a + (b - a) * t,\n  rad: (deg) => (deg * Math.PI) / 180,\n  // A direction from an angle in degrees measured from straight up, clockwise (positive leans right). World y is up.\n  dir: (deg) => ({ x: Math.sin((deg * Math.PI) / 180), y: Math.cos((deg * Math.PI) / 180) }),\n  rgb: (s) => String(s).split(';').map(Number),\n  mix(c1, c2, t) {\n    const a = A.util.rgb(c1);\n    const b = A.util.rgb(c2);\n    return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(';');\n  },\n  // Deterministic pseudo-random number in [0, 1) from an integer (stars, clouds).\n  hash(n) {\n    n = (n * 1664525 + 1013904223) >>> 0;\n    n ^= n >>> 15;\n    n = Math.imul(n, 2246822519) >>> 0;\n    n ^= n >>> 13;\n    return (n >>> 0) / 4294967296;\n  },\n  money: (v) => '$' + Math.round(v).toLocaleString('en-US'),\n};\n\nA.create = function (scene, name, layer, z) {\n  const o = scene.createObject(name);\n  if (!o) throw new Error('Ascend: missing object ' + name);\n  o.setLayer(layer || '');\n  if (z !== undefined) o.setZOrder(z);\n  return o;\n};\n\n// ----- Viewport: always 1280 tall, the width follows the phone (portrait, 560-860 wide) -----\nA.Viewport = {\n  H: 1280,\n  MIN_W: 560,\n  MAX_W: 860,\n  fit(game) {\n    if (typeof window === 'undefined' || !window.innerHeight) return false;\n    if (game.getAdaptGameResolutionAtRuntime()) game.setAdaptGameResolutionAtRuntime(false);\n    const W = Math.round(A.util.clamp((this.H * window.innerWidth) / window.innerHeight, this.MIN_W, this.MAX_W));\n    if (W === game.getGameResolutionWidth() && game.getGameResolutionHeight() === this.H) return false;\n    game.setGameResolutionSize(W, this.H);\n    return true;\n  },\n};\n\n// ----- Touch / mouse input: taps and vertical drags, in screen (UI layer) coordinates -----\n// GDevelop turns touches into mouse presses. Phones also send an imitation mouse click after a touch,\n// so a mouse tap soon after a touch, or a repeat tap on the same spot, is dropped (filterGhost).\nA.Input = {\n  wasDown: false,\n  poll(scene) {\n    this.listen();\n    const im = scene.getGame().getInputManager();\n    const down = im.isMouseButtonPressed(0);\n    const [x, y] = scene.getLayer('UI').convertCoords(im.getCursorX(), im.getCursorY(), 0);\n    const B = (A.data && A.data.balance) || {};\n    const out = { tap: null, drag: 0, dragging: false, down, x, y };\n    if (down && !this.wasDown) {\n      this.pressX = x;\n      this.pressY = y;\n      this.lastY = y;\n      this.dragged = false;\n      this.touch = im.getAllTouchIdentifiers().some((id) => id !== 1) || Date.now() - (this.domTouchAt || 0) < 120;\n    }\n    if (down && this.wasDown) {\n      if (!this.dragged && Math.hypot(x - this.pressX, y - this.pressY) >= (B.DragStart || 14)) this.dragged = true;\n      if (this.dragged) {\n        out.drag = y - this.lastY;\n        out.dragging = true;\n      }\n      this.lastY = y;\n    }\n    if (!down && this.wasDown && !this.dragged) out.tap = this.filterGhost([this.pressX, this.pressY], !!this.touch);\n    if (!down && !this.wasDown && im.isMouseButtonReleased(0)) out.tap = this.filterGhost([x, y], false); // press and release in one frame\n    if (out.tap) A.tapCount = (A.tapCount || 0) + 1; // lets the play-tests confirm a handled tap\n    out.startX = this.pressX;\n    out.startY = this.pressY;\n    this.wasDown = down;\n    return out;\n  },\n  filterGhost(tap, touch) {\n    const now = Date.now();\n    const B = (A.data && A.data.balance) || {};\n    if (this.blockUntil && now < this.blockUntil) return null;\n    if (!touch && this.lastTouchAt && now - this.lastTouchAt < (B.TouchMouseMs || 800)) return null;\n    const l = this.lastTap;\n    if (l && now - l.t < (B.GhostTapMs || 350) && Math.hypot(tap[0] - l.x, tap[1] - l.y) < 48) return null;\n    if (touch) this.lastTouchAt = now;\n    this.lastTap = { x: tap[0], y: tap[1], t: now };\n    return tap;\n  },\n  sceneStarted() {\n    this.blockUntil = Date.now() + 300;\n    this.wasDown = false;\n  },\n  listen() {\n    if (this.listening || typeof window === 'undefined' || !window.addEventListener) return;\n    this.listening = true;\n    const mark = () => {\n      A.Input.domTouchAt = Date.now();\n    };\n    window.addEventListener('touchstart', mark, { capture: true, passive: true });\n    window.addEventListener('touchend', mark, { capture: true, passive: true });\n  },\n};\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/01_save.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: save and economy =====\n// A.Save.profile is the single source of truth for progress. It is kept in localStorage\n// (key ascend.save, mirrored to ascend.save.bak) and written after every change.\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\nA.SAVE_VERSION = 1;\n\nA.Save = {\n  KEY: 'ascend.save',\n  profile: null,\n  fresh() {\n    const D = A.data;\n    const own = {};\n    const lv = {};\n    for (const p of D.pieces) own[p.Id] = p.StartOwned || 0;\n    for (const u of D.upgrades) lv[u.Id] = 0;\n    return {\n      v: A.SAVE_VERSION,\n      money: D.balance.StartMoney || 0,\n      best: 0, // best height, metres\n      bestChain: 0,\n      runs: 0,\n      rows: D.balance.StartRows || 6, // tower floors you own (rows you can build in)\n      own, // pieces bought, by id (placed ones included)\n      lv, // upgrade levels, by id\n      pieces: [], // the track: {t: piece id, c: column, r: row, o: rotation index}\n      aim: 0, // launcher angle index (Launcher.Angles)\n      trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)\n    };\n  },\n  load() {\n    let p = null;\n    for (const key of [this.KEY, this.KEY + '.bak']) {\n      try {\n        const s = typeof localStorage !== 'undefined' && localStorage.getItem(key);\n        if (s) p = JSON.parse(s);\n      } catch (e) {\n        p = null;\n      }\n      if (p && typeof p === 'object') break;\n    }\n    this.profile = this.upgrade(p);\n    return this.profile;\n  },\n  // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.\n  upgrade(p) {\n    const f = this.fresh();\n    if (!p || typeof p !== 'object') return f;\n    const out = Object.assign(f, p);\n    out.own = Object.assign(this.fresh().own, p.own || {});\n    out.lv = Object.assign(this.fresh().lv, p.lv || {});\n    out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);\n    out.v = A.SAVE_VERSION;\n    return out;\n  },\n  write() {\n    try {\n      const s = JSON.stringify(this.profile);\n      localStorage.setItem(this.KEY, s);\n      localStorage.setItem(this.KEY + '.bak', s);\n    } catch (e) {\n      /* private mode or storage full: keep playing */\n    }\n  },\n  reset() {\n    this.profile = this.fresh();\n    this.write();\n  },\n};\n\n// ----- Economy: prices, values, buying. Every function reads and changes A.Save.profile. -----\nA.Eco = {\n  get P() {\n    return A.Save.profile;\n  },\n  placed(t) {\n    return this.P.pieces.filter((p) => p.t === t).length;\n  },\n  available(t) {\n    return (this.P.own[t] || 0) - this.placed(t);\n  },\n  piecePrice(t) {\n    return Math.round(A.data.piece[t].Price * Math.pow(A.data.balance.PiecePriceGrowth, this.P.own[t] || 0));\n  },\n  upgradePrice(k) {\n    return Math.round(A.data.upgrade[k].Price * Math.pow(A.data.balance.UpgradePriceGrowth, this.P.lv[k] || 0));\n  },\n  rowPrice() {\n    const B = A.data.balance;\n    return Math.round(B.RowPriceBase * Math.pow(B.RowPriceGrowth, this.P.rows - B.StartRows));\n  },\n  // An upgrade's value at a level (the current level by default).\n  value(k, level) {\n    const u = A.data.upgrade[k];\n    return u.Base + u.PerLevel * (level === undefined ? this.P.lv[k] || 0 : level);\n  },\n  describe(k, level) {\n    const u = A.data.upgrade[k];\n    const v = this.value(k, level);\n    return u.Format.replace('{v}', u.Decimals ? v.toFixed(u.Decimals) : String(Math.round(v)));\n  },\n  maxed(k) {\n    return (this.P.lv[k] || 0) >= A.data.balance.MaxLevel;\n  },\n  spend(cost) {\n    if (this.P.money < cost) return false;\n    this.P.money -= cost;\n    return true;\n  },\n  buyPiece(t) {\n    if (!this.spend(this.piecePrice(t))) return false;\n    this.P.own[t] = (this.P.own[t] || 0) + 1;\n    A.Save.write();\n    return true;\n  },\n  buyUpgrade(k) {\n    if (this.maxed(k) || !this.spend(this.upgradePrice(k))) return false;\n    this.P.lv[k] = (this.P.lv[k] || 0) + 1;\n    A.Save.write();\n    return true;\n  },\n  buyRow() {\n    if (this.P.rows >= A.data.balance.MaxRows || !this.spend(this.rowPrice())) return false;\n    this.P.rows++;\n    A.Save.write();\n    return true;\n  },\n  // The values the physics needs for one run (02_sim.js reads only these).\n  runValues() {\n    const v = {};\n    for (const u of A.data.upgrades) v[u.Id] = this.value(u.Id);\n    return v;\n  },\n  // Pays a finished run (a A.Sim result) and keeps its path for the build view.\n  payRun(sim) {\n    const P = this.P;\n    const B = A.data.balance;\n    const r = sim.result;\n    const heightPay = Math.round(r.height * this.value('pay'));\n    const record = P.runs > 0 && r.height > P.best + 0.05;\n    const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;\n    const total = heightPay + r.chainPay + recordPay;\n    P.money += total;\n    P.best = Math.max(P.best, r.height);\n    P.bestChain = Math.max(P.bestChain, r.bestChain);\n    P.runs++;\n    const t = sim.trail;\n    const step = Math.max(1, Math.ceil(t.length / 2 / 700)) * 2;\n    P.trail = [];\n    for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);\n    A.Save.write();\n    return { heightPay, recordPay, record, total };\n  },\n};\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/02_sim.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: the run physics (deterministic, no GDevelop API) =====\n// World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.\n// The same track always gives the same flight: a fixed time step and no randomness.\n// tools/sim/run.js runs this file in Node (balance checks, tests).\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\n// Where a piece sits, and its colliders, from its grid cell and rotation.\nA.pieceGeo = function (D, p) {\n  const B = D.balance;\n  const C = B.Cell;\n  const x = p.c * C + C / 2;\n  const y = B.Base + p.r * C + C / 2;\n  const def = D.piece[p.t];\n  const a = def.Rotations[p.o % def.Rotations.length] || 0;\n  const g = { x, y, t: p.t, p, a };\n  if (p.t === 'ramp') {\n    // a = the slope in degrees (positive rises to the right); the plank spans the cell.\n    const cs = Math.cos(A.util.rad(a));\n    const sn = Math.sin(A.util.rad(a));\n    const L = (C / 2 - 3) / Math.max(Math.abs(cs), Math.abs(sn));\n    g.seg = [x - cs * L, y - sn * L, x + cs * L, y + sn * L];\n    g.len = 2 * L;\n  } else if (p.t === 'pad') {\n    // a = the tilt of the pad's launch direction from straight up.\n    const n = A.util.dir(a);\n    const tx = n.y;\n    const ty = -n.x;\n    const cx = x - n.x * 10;\n    const cy = y - n.y * 10;\n    g.n = n;\n    g.seg = [cx - tx * 20, cy - ty * 20, cx + tx * 20, cy + ty * 20];\n  } else g.d = A.util.dir(a);\n  return g;\n};\n\nA.Sim = class {\n  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues()).\n  constructor(D, pieces, aim, values) {\n    this.D = D;\n    this.B = D.balance;\n    this.v = values;\n    const L = D.launcher;\n    const B = this.B;\n    const d = A.util.dir(L.Angles[aim % L.Angles.length] || 0);\n    this.R = B.BallRadius;\n    this.dt = 1 / B.StepsPerSecond;\n    this.x = L.X;\n    this.y = L.Y + this.R + 4;\n    this.vx = d.x * values.launch;\n    this.vy = d.y * values.launch;\n    this.t = 0;\n    this.segs = [];\n    this.bumpers = [];\n    this.boosters = [];\n    this.fans = [];\n    this.cannons = [];\n    this.geos = [];\n    for (const p of pieces) {\n      const g = A.pieceGeo(D, p);\n      this.geos.push(g);\n      if (g.seg) this.segs.push({ s: g.seg, g, e: g.t === 'ramp' ? B.RampBounce : B.PlateBounce });\n      if (g.t === 'bumper') this.bumpers.push(g);\n      if (g.t === 'booster') this.boosters.push(g);\n      if (g.t === 'fan') {\n        g.fuel = g.max = values.fan;\n        this.fans.push(g);\n      }\n      if (g.t === 'cannon') this.cannons.push(g);\n    }\n    this.used = new Set(); // pieces that have fired (each fires once per run)\n    this.chain = 0;\n    this.lastFire = -99;\n    this.chainPay = 0;\n    this.fired = 0;\n    this.bestChain = 0;\n    this.maxY = this.gainY = this.y;\n    this.gainT = 0;\n    this.still = 0;\n    this.hold = null; // {g, k}: inside a cannon\n    this.trail = [];\n    this.trailT = 0;\n    this.events = []; // {t, x, y, text, chain}: pop-ups for the view\n    this.done = false;\n    this.result = null;\n  }\n  height(y) {\n    return Math.max(0, (y === undefined ? this.y : y) - this.R) / this.B.Cell;\n  }\n  chainActive() {\n    return this.chain > 1 && this.t - this.lastFire < this.B.ChainWindow;\n  }\n  fire(g) {\n    this.used.add(g.p);\n    this.chain = this.t - this.lastFire < this.B.ChainWindow ? this.chain + 1 : 1;\n    this.lastFire = this.t;\n    const pay = this.chain * this.v.chain;\n    this.chainPay += pay;\n    this.fired++;\n    this.bestChain = Math.max(this.bestChain, this.chain);\n    this.events.push({ t: this.t, x: g.x, y: g.y + 22, chain: this.chain, text: (this.chain > 1 ? 'Chain x' + this.chain + '  ' : '') + '+$' + pay, type: g.t });\n  }\n  hitSegment(o) {\n    const R = this.R;\n    const [ax, ay, bx, by] = o.s;\n    const ex = bx - ax;\n    const ey = by - ay;\n    const u = A.util.clamp(((this.x - ax) * ex + (this.y - ay) * ey) / (ex * ex + ey * ey), 0, 1);\n    const px = ax + ex * u;\n    const py = ay + ey * u;\n    const dx = this.x - px;\n    const dy = this.y - py;\n    const d = Math.hypot(dx, dy);\n    if (d >= R || d < 1e-6) return;\n    const nx = dx / d;\n    const ny = dy / d;\n    this.x = px + nx * R;\n    this.y = py + ny * R;\n    const g = o.g;\n    if (g.t === 'pad' && !this.used.has(g.p) && nx * g.n.x + ny * g.n.y > 0.3) {\n      // Landed on top of a fresh pad: launch along its direction, keeping half the sideways speed.\n      const tx = g.n.y;\n      const ty = -g.n.x;\n      const vt = (this.vx * tx + this.vy * ty) * 0.5;\n      this.vx = g.n.x * this.v.pad + tx * vt;\n      this.vy = g.n.y * this.v.pad + ty * vt;\n      this.fire(g);\n      return;\n    }\n    const vn = this.vx * nx + this.vy * ny;\n    if (vn < 0) {\n      this.vx -= (1 + o.e) * vn * nx;\n      this.vy -= (1 + o.e) * vn * ny;\n      const tx = -ny;\n      const ty = nx;\n      const vt = this.vx * tx + this.vy * ty;\n      this.vx -= tx * vt * 0.01;\n      this.vy -= ty * vt * 0.01;\n    }\n  }\n  hitBumper(g) {\n    const dx = this.x - g.x;\n    const dy = this.y - g.y;\n    const d = Math.hypot(dx, dy);\n    const m = this.R + 13;\n    if (d >= m || d < 1e-6) return;\n    const nx = dx / d;\n    const ny = dy / d;\n    this.x = g.x + nx * m;\n    this.y = g.y + ny * m;\n    const vn = this.vx * nx + this.vy * ny;\n    if (!this.used.has(g.p)) {\n      // Fresh bumper: bounce off, pushed outward, at least at bumper speed.\n      let vx = this.vx;\n      let vy = this.vy;\n      if (vn < 0) {\n        vx -= 2 * vn * nx;\n        vy -= 2 * vn * ny;\n      }\n      const sp = Math.max(Math.hypot(vx, vy), this.v.bumper);\n      const q = Math.hypot(vx, vy) || 1;\n      vx = vx / q + nx * 0.6;\n      vy = vy / q + ny * 0.6;\n      const k = Math.hypot(vx, vy);\n      this.vx = (vx / k) * sp;\n      this.vy = (vy / k) * sp;\n      this.fire(g);\n    } else if (vn < 0) {\n      this.vx -= 1.5 * vn * nx;\n      this.vy -= 1.5 * vn * ny;\n    }\n  }\n  step() {\n    if (this.done) return;\n    const B = this.B;\n    const dt = this.dt;\n    const R = this.R;\n    this.t += dt;\n    if (this.hold) {\n      const h = this.hold;\n      h.k -= dt;\n      this.x = h.g.x;\n      this.y = h.g.y;\n      if (h.k <= 0) {\n        this.vx = h.g.d.x * this.v.cannon;\n        this.vy = h.g.d.y * this.v.cannon;\n        this.x += h.g.d.x * 20;\n        this.y += h.g.d.y * 20;\n        this.hold = null;\n        this.gainT = this.t;\n      }\n      this.track();\n      return;\n    }\n    this.vy -= B.Gravity * dt;\n    const C = B.Cell;\n    for (const f of this.fans) {\n      if (f.fuel <= 0) continue;\n      const dx = this.x - f.x;\n      const dy = this.y - f.y;\n      const along = dx * f.d.x + dy * f.d.y;\n      const across = Math.abs(dx * f.d.y - dy * f.d.x);\n      if (along > -C / 2 && along < C * B.FanRange && across < C * 0.45) {\n        if (!this.used.has(f.p)) this.fire(f);\n        this.vx += f.d.x * B.FanForce * dt;\n        this.vy += f.d.y * B.FanForce * dt;\n        f.fuel -= dt;\n      }\n    }\n    const sp = Math.hypot(this.vx, this.vy);\n    if (sp > B.MaxSpeed) {\n      this.vx *= B.MaxSpeed / sp;\n      this.vy *= B.MaxSpeed / sp;\n    }\n    this.x += this.vx * dt;\n    this.y += this.vy * dt;\n    const W = B.Cols * C;\n    if (this.x < R) {\n      this.x = R;\n      if (this.vx < 0) this.vx *= -B.WallBounce;\n    }\n    if (this.x > W - R) {\n      this.x = W - R;\n      if (this.vx > 0) this.vx *= -B.WallBounce;\n    }\n    if (this.y < R && this.t > 0.3) {\n      this.y = R;\n      this.finish('Hit the ground');\n      return;\n    }\n    for (const o of this.segs) this.hitSegment(o);\n    for (const g of this.bumpers) this.hitBumper(g);\n    for (const g of this.boosters) {\n      if (!this.used.has(g.p) && Math.hypot(this.x - g.x, this.y - g.y) < 18) {\n        this.vx += g.d.x * this.v.booster;\n        this.vy += g.d.y * this.v.booster;\n        this.fire(g);\n      }\n    }\n    for (const g of this.cannons) {\n      if (!this.used.has(g.p) && Math.hypot(this.x - g.x, this.y - g.y) < 16) {\n        this.fire(g);\n        this.hold = { g, k: B.CannonHold };\n        this.vx = this.vy = 0;\n        break;\n      }\n    }\n    this.track();\n  }\n  track() {\n    const B = this.B;\n    if (this.y > this.maxY) this.maxY = this.y;\n    if (this.y > this.gainY + 5) {\n      this.gainY = this.y;\n      this.gainT = this.t;\n    }\n    this.trailT += this.dt;\n    if (this.trailT >= 1 / 30) {\n      this.trailT = 0;\n      if (this.trail.length < 6000) this.trail.push(Math.round(this.x), Math.round(this.y));\n    }\n    this.still = !this.hold && Math.hypot(this.vx, this.vy) < 20 ? this.still + this.dt : 0;\n    if (this.still > B.RestTime) this.finish('Came to rest');\n    else if (this.t - this.gainT > B.StallTime) this.finish('Stopped climbing');\n    else if (this.t > B.MaxRunTime) this.finish('Time up');\n  }\n  finish(reason) {\n    if (this.done) return;\n    this.done = true;\n    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t };\n  }\n  // Advances by real time (seconds); returns the number of steps taken.\n  advance(seconds) {\n    this.acc = (this.acc || 0) + seconds;\n    let n = 0;\n    while (this.acc >= this.dt && !this.done && n < 5000) {\n      this.step();\n      this.acc -= this.dt;\n      n++;\n    }\n    return n;\n  }\n  // Runs to the end at once (Skip, tests, balance tools).\n  runToEnd() {\n    const max = Math.ceil((this.B.MaxRunTime + 5) / this.dt);\n    for (let i = 0; i < max && !this.done; i++) this.step();\n    if (!this.done) this.finish('Time up');\n    return this.result;\n  }\n};\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/03_view.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: the world view (sky, tower, pieces, ball) =====\n// Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.\n// Scene y points down, world y points up: scene y = -world y x K.\n// The layer \"\" camera is zoomed so the tower fills the screen width; this.game.cam is the world\n// height shown at the bottom of the view (just above the tray).\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\nA.Layout = {\n  TOP: 112, // top bar height (screen px)\n  TRAY: 340, // bottom tray height\n};\n\n// A thin wrapper over GDevelop's shape painter (PrimitiveDrawing::Drawer) with colours as \"r;g;b\".\nA.Paint = class {\n  constructor(o) {\n    this.o = o;\n    o.setOutlineSize(0);\n  }\n  rect(x1, y1, x2, y2, color, alpha) {\n    const o = this.o;\n    o.setOutlineSize(0);\n    o.setFillColor(color);\n    o.setFillOpacity(alpha === undefined ? 255 : alpha);\n    o.drawRectangle(x1, y1, x2, y2);\n  }\n  round(x1, y1, x2, y2, r, color, alpha, line, lineW) {\n    const o = this.o;\n    o.setOutlineSize(line ? lineW || 3 : 0);\n    if (line) {\n      o.setOutlineColor(line);\n      o.setOutlineOpacity(255);\n    }\n    o.setFillColor(color);\n    o.setFillOpacity(alpha === undefined ? 255 : alpha);\n    o.drawRoundedRectangle(x1, y1, x2, y2, r);\n    o.setOutlineSize(0);\n  }\n  circle(x, y, r, color, alpha) {\n    const o = this.o;\n    o.setOutlineSize(0);\n    o.setFillColor(color);\n    o.setFillOpacity(alpha === undefined ? 255 : alpha);\n    o.drawCircle(x, y, r);\n  }\n  ellipse(x, y, w, h, color, alpha) {\n    const o = this.o;\n    o.setOutlineSize(0);\n    o.setFillColor(color);\n    o.setFillOpacity(alpha === undefined ? 255 : alpha);\n    o.drawEllipse(x, y, w, h);\n  }\n  line(x1, y1, x2, y2, w, color, alpha) {\n    const o = this.o;\n    o.setOutlineColor(color);\n    o.setOutlineOpacity(alpha === undefined ? 255 : alpha);\n    o.drawLineV2(x1, y1, x2, y2, w);\n  }\n  poly(pts, color, alpha) {\n    const o = this.o;\n    o.setOutlineSize(0);\n    o.setFillColor(color);\n    o.setFillOpacity(alpha === undefined ? 255 : alpha);\n    o.beginFillPath(pts[0], pts[1]);\n    for (let i = 2; i < pts.length; i += 2) o.drawPathLineTo(pts[i], pts[i + 1]);\n    o.closePath();\n    o.endFillPath();\n  }\n};\n\nA.View = class {\n  constructor(scene, game) {\n    this.scene = scene;\n    this.game = game;\n    this.K = 2;\n    this.sky = new A.Paint(A.create(scene, 'SkyPaint', 'Sky', 0));\n    this.world = new A.Paint(A.create(scene, 'WorldPaint', '', 1));\n    this.pieceSprites = [];\n    this.ball = A.create(scene, 'Ball', '', 40);\n    this.launcherBase = A.create(scene, 'Launcher', '', 30);\n    this.launcherBase.setAnimationName('base');\n    this.launcherBarrel = A.create(scene, 'Launcher', '', 29);\n    this.launcherBarrel.setAnimationName('barrel');\n  }\n  // Screen metrics: px per world unit, the view's bottom edge on screen.\n  metrics() {\n    const g = this.scene.getGame();\n    const W = g.getGameResolutionWidth();\n    const H = g.getGameResolutionHeight();\n    const B = A.data.balance;\n    const ww = B.Cols * B.Cell;\n    const ppu = W / ww;\n    return { W, H, ww, ppu, bottom: H - A.Layout.TRAY, top: A.Layout.TOP };\n  }\n  toScreen(x, y) {\n    const m = this.metrics();\n    return [x * m.ppu, m.bottom - (y - this.game.cam) * m.ppu];\n  }\n  toWorld(sx, sy) {\n    const m = this.metrics();\n    return [sx / m.ppu, this.game.cam + (m.bottom - sy) / m.ppu];\n  }\n  // World heights visible on screen (bottom of the view to the top of the screen).\n  visible() {\n    const m = this.metrics();\n    return [this.game.cam - A.Layout.TRAY / m.ppu, this.game.cam + m.bottom / m.ppu];\n  }\n  applyCamera() {\n    const m = this.metrics();\n    const K = this.K;\n    const layer = this.scene.getLayer('');\n    layer.setCameraZoom(m.ppu / K);\n    layer.setCameraX((m.ww * K) / 2);\n    const centreY = this.game.cam + (m.bottom - m.H / 2) / m.ppu;\n    layer.setCameraY(-centreY * K);\n  }\n  skyColor(m) {\n    const S = A.data.sky;\n    if (!S.length) return '120;180;240';\n    m = Math.max(0, m);\n    for (let i = 1; i < S.length; i++) {\n      const [a, ca] = S[i - 1];\n      const [b, cb] = S[i];\n      if (m <= b) return A.util.mix(ca, cb, (m - a) / (b - a));\n    }\n    return S[S.length - 1][1];\n  }\n  render() {\n    const g = this.game;\n    const m = this.metrics();\n    const B = A.data.balance;\n    const C = B.Cell;\n    const K = this.K;\n    this.applyCamera();\n    // ---- sky: horizontal bands coloured by the height they show\n    const bands = 32;\n    for (let i = 0; i < bands; i++) {\n      const y1 = (m.H * i) / bands;\n      const y2 = (m.H * (i + 1)) / bands + 1;\n      const wy = this.toWorld(0, (y1 + y2) / 2)[1];\n      this.sky.rect(0, y1, m.W, y2, this.skyColor(wy / C));\n    }\n    const w = this.world;\n    const X = (x) => x * K;\n    const Y = (y) => -y * K;\n    const [lo, hi] = this.visible();\n    const ww = m.ww;\n    // ---- stars (high up) and clouds (low down), fixed per 200-unit chunk\n    for (let ch = Math.floor(lo / 200); ch <= Math.ceil(hi / 200); ch++) {\n      const h = (ch * 200) / C;\n      const r = A.util.hash;\n      if (h > 45) {\n        const a = Math.round(A.util.clamp((h - 45) / 60, 0, 0.9) * 255);\n        for (let i = 0; i < 8; i++) {\n          const sx = r(ch * 31 + i) * ww;\n          const sy = ch * 200 + r(ch * 17 + i * 7) * 200;\n          w.rect(X(sx), Y(sy), X(sx) + 3, Y(sy) + 3, '255;255;255', a);\n        }\n      }\n      if (h > 3 && h < 60 && r(ch * 91) > 0.35) {\n        const cx = r(ch * 13) * ww;\n        const cy = ch * 200 + r(ch * 5) * 200;\n        const a = Math.round(90 * A.util.clamp((60 - h) / 25, 0, 1));\n        for (let i = 0; i < 3; i++) w.ellipse(X(cx + i * 18 - 18), Y(cy + (i === 1 ? 6 : 0)), 88, 44, '255;255;255', a);\n      }\n    }\n    // ---- ground and tower walls\n    w.rect(X(0), Y(0), X(ww), Y(-300), '61;139;58');\n    w.rect(X(0), Y(0) - 12, X(ww), Y(0), '92;184;92');\n    w.rect(X(0) - 10, Y(hi + 10), X(0) + 8, Y(0), '75;81;112');\n    w.rect(X(ww) - 8, Y(hi + 10), X(ww) + 10, Y(0), '75;81;112');\n    // ---- height ticks every 5 m, and the best height\n    for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) w.rect(X(0), Y(h * C + B.BallRadius) - 2, X(12), Y(h * C + B.BallRadius) + 2, '255;255;255', 110);\n    const P = A.Save.profile;\n    if (P.best > 0) {\n      const by = Y(P.best * C + B.BallRadius);\n      for (let x = 0; x < ww; x += 14) w.rect(X(x), by - 2, X(Math.min(ww, x + 8)), by + 2, '255;207;51');\n    }\n    const top = B.Base + P.rows * C;\n    const building = g.mode !== 'run';\n    if (building) {\n      // owned rows: the grid you build in\n      for (let c = 0; c <= B.Cols; c++) w.line(X(c * C), Y(B.Base), X(c * C), Y(top), 2, '255;255;255', 40);\n      for (let r = 0; r <= P.rows; r++) w.line(X(0), Y(B.Base + r * C), X(ww), Y(B.Base + r * C), 2, '255;255;255', 40);\n      // the next floor, for sale\n      w.rect(X(0), Y(top + C), X(ww), Y(top), '11;14;32', 110);\n      for (let x = -C; x < ww; x += 18) {\n        // diagonal hatching, clipped to the tower\n        let x1 = x;\n        let y1 = top;\n        let x2 = x + C;\n        let y2 = top + C;\n        if (x1 < 0) {\n          y1 -= x1;\n          x1 = 0;\n        }\n        if (x2 > ww) {\n          y2 -= x2 - ww;\n          x2 = ww;\n        }\n        w.line(X(x1), Y(y1), X(x2), Y(y2), 6, '255;255;255', 22);\n      }\n      // the last run, dotted\n      const t = P.trail;\n      for (let i = 2; i + 1 < t.length; i += 4) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 3, '255;255;255', 170);\n    }\n    // ---- fan beams\n    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null;\n    const fans = sim ? sim.fans : S_fans(P);\n    for (const f of fans) {\n      const left = f.max ? Math.max(0, f.fuel / f.max) : 1;\n      if (left <= 0) continue;\n      const d = f.d;\n      const nx = d.y;\n      const ny = -d.x;\n      const hw = C * 0.45;\n      const L = C * B.FanRange;\n      const pts = [f.x - nx * hw, f.y - ny * hw, f.x + nx * hw, f.y + ny * hw, f.x + nx * hw + d.x * L, f.y + ny * hw + d.y * L, f.x - nx * hw + d.x * L, f.y - ny * hw + d.y * L];\n      w.poly(pts.map((v, i) => (i % 2 ? Y(v) : X(v))), '60;195;255', Math.round(46 * left));\n    }\n    // ---- the ball's recent path\n    if (sim && g.mode === 'run') {\n      const t = sim.trail;\n      const n = t.length;\n      const from = Math.max(2, n - 40);\n      for (let i = from; i + 1 < n; i += 2) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 6, '255;220;80', Math.round(((i - from) / 40) * 200));\n      if (n >= 2) w.line(X(t[n - 2]), Y(t[n - 1]), X(sim.x), Y(sim.y), 6, '255;220;80', 200);\n    }\n    // ---- sprites\n    this.syncPieces(sim);\n    const L = A.data.launcher;\n    this.launcherBase.setPosition(X(L.X), Y(0));\n    this.launcherBarrel.setPosition(X(L.X), Y(L.Y));\n    this.launcherBarrel.setAngle(L.Angles[P.aim % L.Angles.length] || 0);\n    if (sim) {\n      this.ball.hide(false);\n      this.ball.setPosition(X(sim.x), Y(sim.y));\n    } else this.ball.hide(true);\n  }\n  syncPieces(sim) {\n    const P = A.Save.profile;\n    const geos = sim ? sim.geos : P.pieces.map((p) => A.pieceGeo(A.data, p));\n    const K = this.K;\n    for (let i = 0; i < geos.length; i++) {\n      let o = this.pieceSprites[i];\n      if (!o) o = this.pieceSprites[i] = A.create(this.scene, 'Piece', '', 20);\n      const g = geos[i];\n      o.hide(false);\n      if (o.getAnimationName() !== g.t) o.setAnimationName(g.t);\n      o.setPosition(g.x * K, -g.y * K);\n      if (g.t === 'ramp') {\n        o.setAngle(-g.a);\n        o.setScaleX((g.len * K) / 128);\n      } else {\n        o.setAngle(g.a);\n        o.setScaleX(1);\n      }\n      const spent = sim && (g.t === 'fan' ? g.fuel <= 0 : sim.used.has(g.p));\n      o.setColor(spent ? '110;112;130' : '255;255;255');\n      o.setOpacity(spent ? 170 : 255);\n    }\n    for (let i = geos.length; i < this.pieceSprites.length; i++) this.pieceSprites[i].hide(true);\n  }\n  // Labels on the world (drawn by the UI so they stay sharp): height marks, best, the floor for sale, pop-ups.\n  labels(ui) {\n    const g = this.game;\n    const B = A.data.balance;\n    const C = B.Cell;\n    const P = A.Save.profile;\n    const m = this.metrics();\n    const [lo, hi] = this.visible();\n    const inView = (sy) => sy > m.top + 16 && sy < m.bottom - 6;\n    for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) {\n      const [sx, sy] = this.toScreen(14, h * C + B.BallRadius);\n      if (inView(sy)) ui.text(h + ' m', sx + 6, sy, 22, '255;255;255', 'left', 0, { alpha: 180 });\n    }\n    if (P.best > 0) {\n      const [, sy] = this.toScreen(0, P.best * C + B.BallRadius);\n      if (inView(sy - 18)) ui.text('Best ' + P.best.toFixed(1) + ' m', m.W - 14, sy - 18, 22, '255;207;51', 'right');\n    }\n    if (g.mode === 'build' || g.mode === 'shop') {\n      const [, sy] = this.toScreen(0, B.Base + (P.rows + 0.5) * C);\n      const price = A.Eco.rowPrice();\n      if (inView(sy)) ui.text(P.rows >= B.MaxRows ? 'Top floor' : 'Tap to build floor ' + (P.rows + 1) + ' · ' + A.util.money(price), m.W / 2, sy, 26, P.money >= price ? '255;207;51' : '230;232;245', 'center');\n    }\n    if (g.mode === 'run' && g.sim) {\n      const s = g.sim;\n      for (const e of s.events) {\n        const age = s.t - e.t;\n        if (age > 1.4) continue;\n        const [sx, sy] = this.toScreen(e.x, e.y + age * 30);\n        if (inView(sy)) ui.text(e.text, sx, sy, 28, '255;207;51', 'center', 0, { alpha: Math.round(255 * (1 - age / 1.4)), outline: true });\n      }\n    }\n  }\n};\n\n// Fans on the track while building (full fuel).\nfunction S_fans(P) {\n  return P.pieces.filter((p) => p.t === 'fan').map((p) => A.pieceGeo(A.data, p));\n}\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/04_ui.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: interface drawing (immediate mode) =====\n// Every frame the game redraws its interface: panels and buttons with shape painters, labels with a\n// pool of UiText objects. Buttons register tap areas (tags such as \"launch\" or \"buy:pad\"); a tap is\n// matched against the areas drawn in the previous frame, which is what the player saw.\n// Two levels: the base (top bar, tray) and the \"top\" level for sheets (shop, results), which\n// covers the base and takes every tap while it is open.\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\nA.Theme = {\n  ink: '243;245;255',\n  muted: '169;176;214',\n  accent: '255;207;51',\n  go: '255;90;54',\n  panel: '32;38;74',\n  panelDark: '14;18;38',\n  button: '46;54;102',\n  buttonOn: '74;86;166',\n  dark: '27;27;27',\n};\n\nA.UI = class {\n  constructor(scene) {\n    this.scene = scene;\n    this.base = new A.Paint(A.create(scene, 'UiPaint', 'UI', 10));\n    this.over = new A.Paint(A.create(scene, 'UiPaint', 'UI', 30));\n    this.texts = [];\n    this.ti = 0;\n    this.hits = [];\n    this.next = [];\n    this.top = false;\n    this.pointer = null;\n  }\n  get W() {\n    return this.scene.getGame().getGameResolutionWidth();\n  }\n  get H() {\n    return this.scene.getGame().getGameResolutionHeight();\n  }\n  begin() {\n    this.base.o.clear();\n    this.over.o.clear();\n    this.ti = 0;\n    this.next = [];\n    this.top = false;\n  }\n  end() {\n    for (let i = this.ti; i < this.texts.length; i++) this.texts[i].hide(true);\n    this.hits = this.next;\n  }\n  // Draw on the sheet level from here on (until the frame ends).\n  sheet() {\n    this.top = true;\n    this.next.push({ tag: null, x: 0, y: 0, w: this.W, h: this.H, blocker: true, top: true });\n  }\n  get paint() {\n    return this.top ? this.over : this.base;\n  }\n  rect(x, y, w, h, color, alpha) {\n    this.paint.rect(x, y, x + w, y + h, color, alpha);\n  }\n  round(x, y, w, h, r, color, alpha, line, lineW) {\n    this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);\n  }\n  // A label. y is its vertical middle; align is left / center / right around x. maxW shrinks the size to fit.\n  text(str, x, y, size, color, align, maxW, opts) {\n    opts = opts || {};\n    str = String(str);\n    let o = this.texts[this.ti];\n    if (!o) {\n      o = A.create(this.scene, 'UiText', 'UI', 20);\n      this.texts.push(o);\n    }\n    this.ti++;\n    o.hide(false);\n    o.setZOrder(this.top ? 40 : 20);\n    const key = str + '|' + size + '|' + (maxW || 0) + '|' + !!opts.outline;\n    if (o._key !== key) {\n      o._key = key;\n      o.setText(str);\n      o.setOutlineEnabled(!!opts.outline);\n      if (opts.outline) {\n        o.setOutlineColor('20;16;30');\n        o.setOutlineThickness(Math.max(3, Math.round(size / 7)));\n      }\n      let s = size;\n      o.setCharacterSize(s);\n      while (maxW && s > 12 && o.getWidth() > maxW) o.setCharacterSize(--s);\n    }\n    o.setColor(color || A.Theme.ink);\n    o.setOpacity(opts.alpha === undefined ? 255 : opts.alpha);\n    const w = o.getWidth();\n    o.setX(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x);\n    o.setY(y - o.getHeight() / 2);\n    return o;\n  }\n  pressed(x, y, w, h) {\n    const p = this.pointer;\n    return p && p.down && !p.dragging && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;\n  }\n  // A button: a rounded box with a label (and an optional second line), registered for taps.\n  button(tag, x, y, w, h, label, opts) {\n    opts = opts || {};\n    const T = A.Theme;\n    let color = opts.color || T.button;\n    if (opts.disabled) color = '58;62;88';\n    else if (this.pressed(x, y, w, h)) color = A.util.mix(color, '0;0;0', 0.25);\n    this.round(x, y, w, h, opts.radius || 18, color, 255, opts.line, opts.lineW);\n    const tc = opts.disabled ? '140;144;170' : opts.textColor || T.ink;\n    const size = opts.size || 30;\n    if (opts.sub) {\n      this.text(label, x + w / 2, y + h / 2 - size * 0.45, size, tc, 'center', w - 16);\n      this.text(opts.sub, x + w / 2, y + h / 2 + size * 0.6, Math.round(size * 0.7), tc, 'center', w - 16, { alpha: 220 });\n    } else this.text(label, x + w / 2, y + h / 2, size, tc, 'center', w - 16);\n    this.next.push({ tag, x, y, w, h, disabled: !!opts.disabled, top: this.top });\n  }\n  // What a tap at (x, y) hits: {tag} for a button, {blocked} when a sheet is open, or {} for the world.\n  hitTest(x, y) {\n    const hasTop = this.hits.some((h) => h.top);\n    for (let i = this.hits.length - 1; i >= 0; i--) {\n      const h = this.hits[i];\n      if (hasTop && !h.top) continue;\n      if (x < h.x || x > h.x + h.w || y < h.y || y > h.y + h.h) continue;\n      if (h.blocker) return { blocked: true };\n      if (h.disabled) return { blocked: true, tag: null };\n      return { tag: h.tag };\n    }\n    return hasTop ? { blocked: true } : {};\n  }\n  // For the play-tests: the area of a button drawn in the last frame.\n  findHit(tag) {\n    const h = this.hits.find((x) => x.tag === tag);\n    return h ? { x: h.x, y: h.y, w: h.w, h: h.h, disabled: h.disabled } : null;\n  }\n};\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    },
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "SOURCE FILE: src/05_game.js"
+    },
+    {
+     "type": "BuiltinCommonInstructions::JsCode",
+     "inlineCode": "// ===== Ascend: the game (build, run, results, shop) =====\n// One scene (\"Game\"). Modes:\n//   build  - place, turn and remove pieces in the floors you own; scroll the tower by dragging\n//   run    - watch: the ball launches and the track does the rest (A.Sim)\n//   result - the run's earnings\n//   shop   - pieces, upgrades, floors (over the build view)\nconst A = (gdjs.Ascend = gdjs.Ascend || {});\n\nA.Game = class {\n  constructor(scene) {\n    A.game = this;\n    this.scene = scene;\n    A.loadData(scene);\n    A.Save.load();\n    A.Viewport.fit(scene.getGame());\n    A.Input.sceneStarted();\n    this.view = new A.View(scene, this);\n    this.ui = new A.UI(scene);\n    this.mode = 'build';\n    this.sel = null;\n    this.speed = 1;\n    this.cam = -40;\n    this.sim = null;\n    this.pay = null;\n    this.msg = null; // a short message over the tray: {text, until}\n    this.shopScroll = 0;\n    this.resetArm = false;\n    this.pickDefault();\n  }\n  get P() {\n    return A.Save.profile;\n  }\n  pickDefault() {\n    const owned = A.data.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0).map((p) => p.Id);\n    if (this.sel !== 'erase' && !owned.includes(this.sel)) this.sel = owned.find((t) => A.Eco.available(t) > 0) || owned[0] || 'erase';\n  }\n  say(text, ms) {\n    this.msg = { text, until: Date.now() + (ms || 1800) };\n  }\n  camMax() {\n    const m = this.view.metrics();\n    const B = A.data.balance;\n    return Math.max(-40, B.Base + (this.P.rows + 1) * B.Cell - (m.bottom - m.top) / m.ppu * 0.6);\n  }\n  update() {\n    const dt = Math.min(0.05, this.scene.getElapsedTime() / 1000);\n    A.Viewport.fit(this.scene.getGame());\n    const inp = A.Input.poll(this.scene);\n    this.ui.pointer = inp;\n    this.handleInput(inp);\n    if (this.mode === 'run') this.updateRun(dt);\n    this.view.render();\n    this.ui.begin();\n    this.view.labels(this.ui);\n    this.drawUI();\n    this.ui.end();\n  }\n\n  // ---------------------------------------------------------------- input\n  handleInput(inp) {\n    const m = this.view.metrics();\n    if (inp.tap) {\n      const [x, y] = inp.tap;\n      const h = this.ui.hitTest(x, y);\n      if (h.tag) this.onButton(h.tag);\n      else if (!h.blocked && this.mode === 'build' && y > m.top && y < m.bottom) this.tapWorld(x, y);\n    }\n    if (inp.dragging) {\n      if (this.mode === 'build' && inp.startY > m.top && inp.startY < m.bottom) {\n        this.cam = A.util.clamp(this.cam + inp.drag / m.ppu, -40, this.camMax());\n      } else if (this.mode === 'shop') this.shopScroll -= inp.drag;\n    }\n  }\n  tapWorld(sx, sy) {\n    const P = this.P;\n    const D = A.data;\n    const B = D.balance;\n    const L = D.launcher;\n    const [x, y] = this.view.toWorld(sx, sy);\n    if (Math.hypot(x - L.X, y - L.Y - 8) < 30) {\n      P.aim = (P.aim + 1) % L.Angles.length;\n      A.Save.write();\n      const a = L.Angles[P.aim];\n      return this.say('Launcher aimed ' + (a > 0 ? a + '° right' : a < 0 ? -a + '° left' : 'straight up'), 1500);\n    }\n    const c = Math.floor(x / B.Cell);\n    const r = Math.floor((y - B.Base) / B.Cell);\n    if (c < 0 || c >= B.Cols || r < 0) return;\n    if (r === P.rows) return this.buyRow();\n    if (r > P.rows) return;\n    const i = P.pieces.findIndex((p) => p.c === c && p.r === r);\n    if (i >= 0) {\n      if (this.sel === 'erase') P.pieces.splice(i, 1);\n      else {\n        const p = P.pieces[i];\n        p.o = (p.o + 1) % D.piece[p.t].Rotations.length;\n      }\n    } else if (this.sel && this.sel !== 'erase') {\n      if (A.Eco.available(this.sel) <= 0) return this.say('No ' + D.piece[this.sel].Name.toLowerCase() + 's left. Buy more in the Shop.');\n      P.pieces.push({ t: this.sel, c, r, o: 0 });\n    }\n    A.Save.write();\n  }\n  buyRow() {\n    const price = A.Eco.rowPrice();\n    if (this.P.rows >= A.data.balance.MaxRows) return this.say('This is the top floor.');\n    if (A.Eco.buyRow()) this.say('Floor ' + this.P.rows + ' built', 1500);\n    else this.say('Floor ' + (this.P.rows + 1) + ' costs ' + A.util.money(price), 1500);\n  }\n  onButton(tag) {\n    const [kind, arg] = tag.split(':');\n    if (kind === 'sel') this.sel = arg;\n    else if (kind === 'launch') this.startRun();\n    else if (kind === 'shop') {\n      this.mode = 'shop';\n      this.resetArm = false;\n    } else if (kind === 'close' || kind === 'back') {\n      if (kind === 'back') this.cam = this.buildCam; // back where you were building before the launch\n      this.mode = 'build';\n      this.sim = null;\n      this.cam = A.util.clamp(this.cam, -40, this.camMax());\n      this.pickDefault();\n    } else if (kind === 'speed') this.speed = this.speed === 1 ? 3 : 1;\n    else if (kind === 'skip') {\n      this.sim.runToEnd();\n      this.finishRun(true);\n    } else if (kind === 'buy') {\n      if (A.Eco.buyPiece(arg)) this.sel = arg;\n    } else if (kind === 'up') A.Eco.buyUpgrade(arg);\n    else if (kind === 'row') A.Eco.buyRow();\n    else if (kind === 'cash') {\n      this.P.money += A.data.balance.TestCash;\n      A.Save.write();\n    } else if (kind === 'clear') {\n      this.P.pieces = [];\n      A.Save.write();\n    } else if (kind === 'reset') {\n      if (this.resetArm) {\n        A.Save.reset();\n        this.resetArm = false;\n        this.cam = -40;\n        this.sel = null;\n        this.pickDefault();\n      } else this.resetArm = true;\n    }\n  }\n\n  // ---------------------------------------------------------------- run\n  startRun() {\n    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues());\n    this.buildCam = this.cam;\n    this.pay = null;\n    this.doneFor = 0;\n    this.mode = 'run';\n  }\n  updateRun(dt) {\n    const s = this.sim;\n    if (!s.done) s.advance(dt * this.speed);\n    if (s.done) {\n      if (!this.pay) this.finishRun(false);\n      this.doneFor += dt;\n      if (this.doneFor > 0.7) this.mode = 'result';\n    }\n    const m = this.view.metrics();\n    const target = Math.max(-40, s.y - ((m.bottom - m.top) / m.ppu) * 0.45);\n    this.cam += (target - this.cam) * Math.min(1, dt * 5 * this.speed);\n  }\n  finishRun(now) {\n    if (!this.pay) this.pay = A.Eco.payRun(this.sim);\n    if (now) this.mode = 'result';\n  }\n\n  // ---------------------------------------------------------------- interface\n  drawUI() {\n    const ui = this.ui;\n    const T = A.Theme;\n    const W = ui.W;\n    const H = ui.H;\n    const P = this.P;\n    const top = A.Layout.TOP;\n    // top bar\n    ui.rect(0, 0, W, top, T.panelDark, 235);\n    ui.text('Ascend', 24, 44, 46, T.ink, 'left', W * 0.4);\n    ui.text('Prototype · placeholder art', 26, 88, 20, T.muted, 'left', W * 0.42);\n    const best = 'Best ' + P.best.toFixed(1) + ' m';\n    const money = A.util.money(P.money);\n    const pw = (s) => Math.max(120, s.length * 17 + 36);\n    const bw = pw(best);\n    const mw = pw(money);\n    ui.round(W - 16 - bw, 30, bw, 56, 28, T.panel);\n    ui.text(best, W - 16 - bw / 2, 58, 26, T.ink, 'center', bw - 20);\n    ui.round(W - 28 - bw - mw, 30, mw, 56, 28, T.panel);\n    ui.text(money, W - 28 - bw - mw / 2, 58, 28, T.accent, 'center', mw - 20);\n    // run read-out\n    if (this.mode === 'run' && this.sim) {\n      ui.text(this.sim.height().toFixed(1) + ' m', W / 2, top + 64, 64, T.ink, 'center', 0, { outline: true });\n      if (this.sim.chainActive()) ui.text('Chain x' + this.sim.chain, W / 2, top + 124, 34, T.accent, 'center', 0, { outline: true });\n    }\n    this.drawTray();\n    if (this.mode === 'result') this.drawResult();\n    if (this.mode === 'shop') this.drawShop();\n  }\n  hint() {\n    if (this.msg && Date.now() < this.msg.until) return this.msg.text;\n    const P = this.P;\n    const Hn = A.data.hints || {};\n    if (this.mode !== 'build') return '';\n    if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';\n    if (P.runs < 3) return Hn.Trail || '';\n    return '';\n  }\n  drawTray() {\n    const ui = this.ui;\n    const T = A.Theme;\n    const W = ui.W;\n    const H = ui.H;\n    const y0 = H - A.Layout.TRAY;\n    const hint = this.hint();\n    if (hint) {\n      ui.round(16, y0 - 64, W - 32, 52, 16, '0;0;0', 160);\n      ui.text(hint, W / 2, y0 - 38, 24, T.ink, 'center', W - 56);\n    }\n    ui.rect(0, y0, W, A.Layout.TRAY, T.panel);\n    const pad = 16;\n    if (this.mode === 'run') {\n      const bw = (W - pad * 3) / 3;\n      ui.button('speed', pad, y0 + 24, bw, 110, 'Speed x' + this.speed, { size: 32 });\n      ui.button('skip', pad * 2 + bw, y0 + 24, W - pad * 3 - bw, 110, 'Skip to result', { color: T.go, size: 36 });\n      ui.text('Watch your contraption go!', W / 2, y0 + 190, 26, T.muted, 'center', W - 40);\n      return;\n    }\n    const D = A.data;\n    const types = D.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0);\n    const items = types.map((p) => ({ tag: 'sel:' + p.Id, id: p.Id, name: p.Name, color: p.Color, count: A.Eco.available(p.Id) }));\n    items.push({ tag: 'sel:erase', id: 'erase', name: 'Remove', color: '140;140;150' });\n    const per = 4;\n    const gap = 10;\n    const bw = (W - pad * 2 - gap * (per - 1)) / per;\n    const bh = 96;\n    items.forEach((it, i) => {\n      const x = pad + (i % per) * (bw + gap);\n      const y = y0 + 14 + Math.floor(i / per) * (bh + gap);\n      const on = this.sel === it.id;\n      ui.button(it.tag, x, y, bw, bh, '', { color: on ? T.buttonOn : T.button, line: on ? T.accent : null, lineW: 4 });\n      ui.round(x + bw / 2 - 16, y + 14, 32, 32, it.id === 'erase' ? 16 : 8, it.color);\n      ui.text(it.name, x + bw / 2, y + 70, 24, T.ink, 'center', bw - 12);\n      if (it.count !== undefined) ui.text(String(it.count), x + bw - 12, y + 22, 24, it.count > 0 ? T.accent : '255;120;120', 'right');\n    });\n    const ay = y0 + 14 + 2 * (bh + gap) + 8;\n    const sw = (W - pad * 3) * 0.34;\n    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 34 });\n    ui.button('launch', pad * 2 + sw, ay, W - pad * 3 - sw, 100, 'Launch', { color: T.go, size: 40 });\n  }\n  drawResult() {\n    const ui = this.ui;\n    const T = A.Theme;\n    const W = ui.W;\n    const H = ui.H;\n    const r = this.sim.result;\n    const pay = this.pay;\n    ui.sheet();\n    ui.rect(0, 0, W, H, '11;14;32', 170);\n    const h = 830;\n    const y0 = H - h;\n    ui.round(0, y0, W, h + 40, 36, T.panel);\n    const x = 32;\n    ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');\n    ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');\n    if (pay.record) ui.text('New best height!', x, y0 + 190, 30, T.accent, 'left');\n    const rows = [\n      ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],\n      ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],\n    ];\n    if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);\n    let y = y0 + 240;\n    for (const [name, sub, v] of rows) {\n      ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);\n      ui.text(name, x, y + 34, 30, T.ink, 'left');\n      ui.text(sub, x, y + 70, 22, T.muted, 'left', W - 2 * x - 120);\n      ui.text(A.util.money(v), W - x, y + 48, 32, T.accent, 'right');\n      y += 104;\n    }\n    ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);\n    ui.text('Total', x, y + 44, 34, T.ink, 'left');\n    ui.text(A.util.money(pay.total), W - x, y + 44, 44, T.accent, 'right');\n    ui.button('back', x, H - 140, W - 2 * x, 104, 'Back to building', { color: T.go, size: 36 });\n  }\n  shopRows() {\n    const D = A.data;\n    const E = A.Eco;\n    const P = this.P;\n    const rows = [{ head: 'Pieces' }];\n    for (const p of D.pieces) {\n      const price = E.piecePrice(p.Id);\n      rows.push({ name: p.Name, note: 'own ' + (P.own[p.Id] || 0), sub: p.Info, tag: 'buy:' + p.Id, label: A.util.money(price), off: P.money < price, swatch: p.Color });\n    }\n    rows.push({ head: 'Upgrades' });\n    for (const u of D.upgrades) {\n      const mx = E.maxed(u.Id);\n      const price = E.upgradePrice(u.Id);\n      rows.push({ name: u.Name, note: 'level ' + (P.lv[u.Id] || 0), sub: E.describe(u.Id) + (mx ? ' · max' : ' → ' + E.describe(u.Id, (P.lv[u.Id] || 0) + 1)), tag: 'up:' + u.Id, label: mx ? 'Max' : A.util.money(price), off: mx || P.money < price });\n    }\n    rows.push({ head: 'Tower' });\n    const top = P.rows >= D.balance.MaxRows;\n    rows.push({ name: 'Build floor ' + (P.rows + 1), sub: 'One more row of squares to build in', tag: 'row', label: top ? 'Max' : A.util.money(E.rowPrice()), off: top || P.money < E.rowPrice() });\n    rows.push({ head: 'Prototype tools' });\n    rows.push({ name: 'Test cash', sub: 'For trying later pieces quickly', tag: 'cash', label: '+' + A.util.money(D.balance.TestCash) });\n    rows.push({ name: 'Clear track', sub: 'Returns every piece to your tray', tag: 'clear', label: 'Clear' });\n    rows.push({ name: 'Reset progress', sub: 'Starts over from nothing', tag: 'reset', label: this.resetArm ? 'Tap again' : 'Reset' });\n    return rows;\n  }\n  drawShop() {\n    const ui = this.ui;\n    const T = A.Theme;\n    const W = ui.W;\n    const H = ui.H;\n    ui.sheet();\n    ui.rect(0, 0, W, H, '11;14;32', 170);\n    const y0 = A.Layout.TOP + 12;\n    ui.round(0, y0, W, H - y0 + 40, 36, T.panel);\n    ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');\n    ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');\n    ui.button('close', W - 32 - 150, y0 + 26, 150, 80, 'Close', { size: 30 });\n    const listTop = y0 + 140;\n    const listBottom = H - 24;\n    const rows = this.shopRows();\n    const heights = rows.map((r) => (r.head ? 64 : 124));\n    const total = heights.reduce((a, b) => a + b, 0);\n    this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));\n    let y = listTop - this.shopScroll;\n    const x = 32;\n    rows.forEach((r, i) => {\n      const h = heights[i];\n      const visible = y >= listTop - 2 && y + h <= listBottom + 2;\n      if (visible) {\n        if (r.head) ui.text(r.head, x, y + 38, 26, T.muted, 'left');\n        else {\n          ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);\n          let nx = x;\n          if (r.swatch) {\n            ui.round(x, y + 26, 28, 28, 7, r.swatch);\n            nx += 42;\n          }\n          const bw = 170;\n          const tw = W - 2 * x - bw - 20 - (nx - x);\n          const name = ui.text(r.name, nx, y + 40, 30, T.ink, 'left', tw);\n          if (r.note) ui.text(r.note, nx + name.getWidth() + 12, y + 42, 22, T.muted, 'left');\n          ui.text(r.sub, x, y + 86, 22, T.muted, 'left', W - 2 * x - bw - 20);\n          ui.button(r.tag, W - x - bw, y + 20, bw, 84, r.label, { color: T.accent, textColor: T.dark, disabled: !!r.off, size: 30 });\n        }\n      }\n      y += h;\n    });\n  }\n\n  // For the play-tests.\n  debugState() {\n    const P = this.P;\n    return {\n      mode: this.mode,\n      money: P.money,\n      best: P.best,\n      runs: P.runs,\n      rows: P.rows,\n      pieces: P.pieces.map((p) => ({ ...p })),\n      own: { ...P.own },\n      lv: { ...P.lv },\n      aim: P.aim,\n      sel: this.sel,\n      cam: this.cam,\n      sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,\n      pay: this.pay,\n    };\n  }\n};\n",
+     "parameterObjects": "",
+     "useStrict": true,
+     "eventsSheetExpanded": false
+    }
+   ]
+  },
+  {
+   "associatedLayout": "Game",
+   "lastChangeTimeStamp": 0,
+   "name": "MyEvents",
+   "events": [
+    {
+     "type": "BuiltinCommonInstructions::Comment",
+     "color": {
+      "b": 109,
+      "g": 230,
+      "r": 255,
+      "textB": 0,
+      "textG": 0,
+      "textR": 0
+     },
+     "comment": "YOUR EVENTS (kept when the project is rebuilt).\nAdd your own GDevelop events here: they run every frame, after the game update."
+    }
+   ]
+  }
+ ],
+ "tests": [],
+ "eventsFunctionsExtensions": [],
+ "externalLayouts": []
+}

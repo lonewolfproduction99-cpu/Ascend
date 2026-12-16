@@ -1,0 +1,1567 @@
+gdjs.GameCode = {};
+gdjs.GameCode.localVariables = [];
+gdjs.GameCode.idToCallbackMap = new Map();
+gdjs.GameCode.GDSkyPaintObjects1= [];
+gdjs.GameCode.GDSkyPaintObjects2= [];
+gdjs.GameCode.GDWorldPaintObjects1= [];
+gdjs.GameCode.GDWorldPaintObjects2= [];
+gdjs.GameCode.GDUiPaintObjects1= [];
+gdjs.GameCode.GDUiPaintObjects2= [];
+gdjs.GameCode.GDPieceObjects1= [];
+gdjs.GameCode.GDPieceObjects2= [];
+gdjs.GameCode.GDBallObjects1= [];
+gdjs.GameCode.GDBallObjects2= [];
+gdjs.GameCode.GDLauncherObjects1= [];
+gdjs.GameCode.GDLauncherObjects2= [];
+gdjs.GameCode.GDUiTextObjects1= [];
+gdjs.GameCode.GDUiTextObjects2= [];
+
+
+gdjs.GameCode.userFunc0x91a330 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: core (namespace, data, utilities, viewport, input) =====
+// Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
+// (tools/build_project.py), in file-name order. They share the gdjs.Ascend namespace.
+// The physics (02_sim.js) uses no GDevelop API, so tools/sim/run.js can run it in Node.
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+// ----- Game data: the project's global variables (editable in GDevelop: Project manager > Global variables) -----
+A.loadData = function (runtimeScene) {
+  const gv = runtimeScene.getGame().getVariables();
+  const read = (name, def) => (gv.has(name) ? gv.get(name).toJSObject() : def);
+  A.data = A.prepareData({
+    balance: read('Balance', {}),
+    launcher: read('Launcher', {}),
+    pieces: read('Pieces', []),
+    upgrades: read('Upgrades', []),
+    sky: read('Sky', []),
+    hints: read('Hints', {}),
+  });
+  return A.data;
+};
+// Lookups by id (shared with the Node tools, which pass the raw JSON tables).
+A.prepareData = function (d) {
+  d.piece = {};
+  for (const p of d.pieces) d.piece[p.Id] = p;
+  d.upgrade = {};
+  for (const u of d.upgrades) d.upgrade[u.Id] = u;
+  return d;
+};
+
+A.util = {
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  rad: (deg) => (deg * Math.PI) / 180,
+  // A direction from an angle in degrees measured from straight up, clockwise (positive leans right). World y is up.
+  dir: (deg) => ({ x: Math.sin((deg * Math.PI) / 180), y: Math.cos((deg * Math.PI) / 180) }),
+  rgb: (s) => String(s).split(';').map(Number),
+  mix(c1, c2, t) {
+    const a = A.util.rgb(c1);
+    const b = A.util.rgb(c2);
+    return a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(';');
+  },
+  // Deterministic pseudo-random number in [0, 1) from an integer (stars, clouds).
+  hash(n) {
+    n = (n * 1664525 + 1013904223) >>> 0;
+    n ^= n >>> 15;
+    n = Math.imul(n, 2246822519) >>> 0;
+    n ^= n >>> 13;
+    return (n >>> 0) / 4294967296;
+  },
+  money: (v) => '$' + Math.round(v).toLocaleString('en-US'),
+};
+
+A.create = function (scene, name, layer, z) {
+  const o = scene.createObject(name);
+  if (!o) throw new Error('Ascend: missing object ' + name);
+  o.setLayer(layer || '');
+  if (z !== undefined) o.setZOrder(z);
+  return o;
+};
+
+// ----- Viewport: always 1280 tall, the width follows the phone (portrait, 560-860 wide) -----
+A.Viewport = {
+  H: 1280,
+  MIN_W: 560,
+  MAX_W: 860,
+  fit(game) {
+    if (typeof window === 'undefined' || !window.innerHeight) return false;
+    if (game.getAdaptGameResolutionAtRuntime()) game.setAdaptGameResolutionAtRuntime(false);
+    const W = Math.round(A.util.clamp((this.H * window.innerWidth) / window.innerHeight, this.MIN_W, this.MAX_W));
+    if (W === game.getGameResolutionWidth() && game.getGameResolutionHeight() === this.H) return false;
+    game.setGameResolutionSize(W, this.H);
+    return true;
+  },
+};
+
+// ----- Touch / mouse input: taps and vertical drags, in screen (UI layer) coordinates -----
+// GDevelop turns touches into mouse presses. Phones also send an imitation mouse click after a touch,
+// so a mouse tap soon after a touch, or a repeat tap on the same spot, is dropped (filterGhost).
+A.Input = {
+  wasDown: false,
+  poll(scene) {
+    this.listen();
+    const im = scene.getGame().getInputManager();
+    const down = im.isMouseButtonPressed(0);
+    const [x, y] = scene.getLayer('UI').convertCoords(im.getCursorX(), im.getCursorY(), 0);
+    const B = (A.data && A.data.balance) || {};
+    const out = { tap: null, drag: 0, dragging: false, down, x, y };
+    if (down && !this.wasDown) {
+      this.pressX = x;
+      this.pressY = y;
+      this.lastY = y;
+      this.dragged = false;
+      this.touch = im.getAllTouchIdentifiers().some((id) => id !== 1) || Date.now() - (this.domTouchAt || 0) < 120;
+    }
+    if (down && this.wasDown) {
+      if (!this.dragged && Math.hypot(x - this.pressX, y - this.pressY) >= (B.DragStart || 14)) this.dragged = true;
+      if (this.dragged) {
+        out.drag = y - this.lastY;
+        out.dragging = true;
+      }
+      this.lastY = y;
+    }
+    if (!down && this.wasDown && !this.dragged) out.tap = this.filterGhost([this.pressX, this.pressY], !!this.touch);
+    if (!down && !this.wasDown && im.isMouseButtonReleased(0)) out.tap = this.filterGhost([x, y], false); // press and release in one frame
+    if (out.tap) A.tapCount = (A.tapCount || 0) + 1; // lets the play-tests confirm a handled tap
+    out.startX = this.pressX;
+    out.startY = this.pressY;
+    this.wasDown = down;
+    return out;
+  },
+  filterGhost(tap, touch) {
+    const now = Date.now();
+    const B = (A.data && A.data.balance) || {};
+    if (this.blockUntil && now < this.blockUntil) return null;
+    if (!touch && this.lastTouchAt && now - this.lastTouchAt < (B.TouchMouseMs || 800)) return null;
+    const l = this.lastTap;
+    if (l && now - l.t < (B.GhostTapMs || 350) && Math.hypot(tap[0] - l.x, tap[1] - l.y) < 48) return null;
+    if (touch) this.lastTouchAt = now;
+    this.lastTap = { x: tap[0], y: tap[1], t: now };
+    return tap;
+  },
+  sceneStarted() {
+    this.blockUntil = Date.now() + 300;
+    this.wasDown = false;
+  },
+  listen() {
+    if (this.listening || typeof window === 'undefined' || !window.addEventListener) return;
+    this.listening = true;
+    const mark = () => {
+      A.Input.domTouchAt = Date.now();
+    };
+    window.addEventListener('touchstart', mark, { capture: true, passive: true });
+    window.addEventListener('touchend', mark, { capture: true, passive: true });
+  },
+};
+
+};
+gdjs.GameCode.userFunc0x91a4e0 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: save and economy =====
+// A.Save.profile is the single source of truth for progress. It is kept in localStorage
+// (key ascend.save, mirrored to ascend.save.bak) and written after every change.
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.SAVE_VERSION = 1;
+
+A.Save = {
+  KEY: 'ascend.save',
+  profile: null,
+  fresh() {
+    const D = A.data;
+    const own = {};
+    const lv = {};
+    for (const p of D.pieces) own[p.Id] = p.StartOwned || 0;
+    for (const u of D.upgrades) lv[u.Id] = 0;
+    return {
+      v: A.SAVE_VERSION,
+      money: D.balance.StartMoney || 0,
+      best: 0, // best height, metres
+      bestChain: 0,
+      runs: 0,
+      rows: D.balance.StartRows || 6, // tower floors you own (rows you can build in)
+      own, // pieces bought, by id (placed ones included)
+      lv, // upgrade levels, by id
+      pieces: [], // the track: {t: piece id, c: column, r: row, o: rotation index}
+      aim: 0, // launcher angle index (Launcher.Angles)
+      trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)
+    };
+  },
+  load() {
+    let p = null;
+    for (const key of [this.KEY, this.KEY + '.bak']) {
+      try {
+        const s = typeof localStorage !== 'undefined' && localStorage.getItem(key);
+        if (s) p = JSON.parse(s);
+      } catch (e) {
+        p = null;
+      }
+      if (p && typeof p === 'object') break;
+    }
+    this.profile = this.upgrade(p);
+    return this.profile;
+  },
+  // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.
+  upgrade(p) {
+    const f = this.fresh();
+    if (!p || typeof p !== 'object') return f;
+    const out = Object.assign(f, p);
+    out.own = Object.assign(this.fresh().own, p.own || {});
+    out.lv = Object.assign(this.fresh().lv, p.lv || {});
+    out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
+    out.v = A.SAVE_VERSION;
+    return out;
+  },
+  write() {
+    try {
+      const s = JSON.stringify(this.profile);
+      localStorage.setItem(this.KEY, s);
+      localStorage.setItem(this.KEY + '.bak', s);
+    } catch (e) {
+      /* private mode or storage full: keep playing */
+    }
+  },
+  reset() {
+    this.profile = this.fresh();
+    this.write();
+  },
+};
+
+// ----- Economy: prices, values, buying. Every function reads and changes A.Save.profile. -----
+A.Eco = {
+  get P() {
+    return A.Save.profile;
+  },
+  placed(t) {
+    return this.P.pieces.filter((p) => p.t === t).length;
+  },
+  available(t) {
+    return (this.P.own[t] || 0) - this.placed(t);
+  },
+  piecePrice(t) {
+    return Math.round(A.data.piece[t].Price * Math.pow(A.data.balance.PiecePriceGrowth, this.P.own[t] || 0));
+  },
+  upgradePrice(k) {
+    return Math.round(A.data.upgrade[k].Price * Math.pow(A.data.balance.UpgradePriceGrowth, this.P.lv[k] || 0));
+  },
+  rowPrice() {
+    const B = A.data.balance;
+    return Math.round(B.RowPriceBase * Math.pow(B.RowPriceGrowth, this.P.rows - B.StartRows));
+  },
+  // An upgrade's value at a level (the current level by default).
+  value(k, level) {
+    const u = A.data.upgrade[k];
+    return u.Base + u.PerLevel * (level === undefined ? this.P.lv[k] || 0 : level);
+  },
+  describe(k, level) {
+    const u = A.data.upgrade[k];
+    const v = this.value(k, level);
+    return u.Format.replace('{v}', u.Decimals ? v.toFixed(u.Decimals) : String(Math.round(v)));
+  },
+  maxed(k) {
+    return (this.P.lv[k] || 0) >= A.data.balance.MaxLevel;
+  },
+  spend(cost) {
+    if (this.P.money < cost) return false;
+    this.P.money -= cost;
+    return true;
+  },
+  buyPiece(t) {
+    if (!this.spend(this.piecePrice(t))) return false;
+    this.P.own[t] = (this.P.own[t] || 0) + 1;
+    A.Save.write();
+    return true;
+  },
+  buyUpgrade(k) {
+    if (this.maxed(k) || !this.spend(this.upgradePrice(k))) return false;
+    this.P.lv[k] = (this.P.lv[k] || 0) + 1;
+    A.Save.write();
+    return true;
+  },
+  buyRow() {
+    if (this.P.rows >= A.data.balance.MaxRows || !this.spend(this.rowPrice())) return false;
+    this.P.rows++;
+    A.Save.write();
+    return true;
+  },
+  // The values the physics needs for one run (02_sim.js reads only these).
+  runValues() {
+    const v = {};
+    for (const u of A.data.upgrades) v[u.Id] = this.value(u.Id);
+    return v;
+  },
+  // Pays a finished run (a A.Sim result) and keeps its path for the build view.
+  payRun(sim) {
+    const P = this.P;
+    const B = A.data.balance;
+    const r = sim.result;
+    const heightPay = Math.round(r.height * this.value('pay'));
+    const record = P.runs > 0 && r.height > P.best + 0.05;
+    const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;
+    const total = heightPay + r.chainPay + recordPay;
+    P.money += total;
+    P.best = Math.max(P.best, r.height);
+    P.bestChain = Math.max(P.bestChain, r.bestChain);
+    P.runs++;
+    const t = sim.trail;
+    const step = Math.max(1, Math.ceil(t.length / 2 / 700)) * 2;
+    P.trail = [];
+    for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
+    A.Save.write();
+    return { heightPay, recordPay, record, total };
+  },
+};
+
+};
+gdjs.GameCode.userFunc0x8c0bc0 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: the run physics (deterministic, no GDevelop API) =====
+// World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
+// The same track always gives the same flight: a fixed time step and no randomness.
+// tools/sim/run.js runs this file in Node (balance checks, tests).
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+// Where a piece sits, and its colliders, from its grid cell and rotation.
+A.pieceGeo = function (D, p) {
+  const B = D.balance;
+  const C = B.Cell;
+  const x = p.c * C + C / 2;
+  const y = B.Base + p.r * C + C / 2;
+  const def = D.piece[p.t];
+  const a = def.Rotations[p.o % def.Rotations.length] || 0;
+  const g = { x, y, t: p.t, p, a };
+  if (p.t === 'ramp') {
+    // a = the slope in degrees (positive rises to the right); the plank spans the cell.
+    const cs = Math.cos(A.util.rad(a));
+    const sn = Math.sin(A.util.rad(a));
+    const L = (C / 2 - 3) / Math.max(Math.abs(cs), Math.abs(sn));
+    g.seg = [x - cs * L, y - sn * L, x + cs * L, y + sn * L];
+    g.len = 2 * L;
+  } else if (p.t === 'pad') {
+    // a = the tilt of the pad's launch direction from straight up.
+    const n = A.util.dir(a);
+    const tx = n.y;
+    const ty = -n.x;
+    const cx = x - n.x * 10;
+    const cy = y - n.y * 10;
+    g.n = n;
+    g.seg = [cx - tx * 20, cy - ty * 20, cx + tx * 20, cy + ty * 20];
+  } else g.d = A.util.dir(a);
+  return g;
+};
+
+A.Sim = class {
+  // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues()).
+  constructor(D, pieces, aim, values) {
+    this.D = D;
+    this.B = D.balance;
+    this.v = values;
+    const L = D.launcher;
+    const B = this.B;
+    const d = A.util.dir(L.Angles[aim % L.Angles.length] || 0);
+    this.R = B.BallRadius;
+    this.dt = 1 / B.StepsPerSecond;
+    this.x = L.X;
+    this.y = L.Y + this.R + 4;
+    this.vx = d.x * values.launch;
+    this.vy = d.y * values.launch;
+    this.t = 0;
+    this.segs = [];
+    this.bumpers = [];
+    this.boosters = [];
+    this.fans = [];
+    this.cannons = [];
+    this.geos = [];
+    for (const p of pieces) {
+      const g = A.pieceGeo(D, p);
+      this.geos.push(g);
+      if (g.seg) this.segs.push({ s: g.seg, g, e: g.t === 'ramp' ? B.RampBounce : B.PlateBounce });
+      if (g.t === 'bumper') this.bumpers.push(g);
+      if (g.t === 'booster') this.boosters.push(g);
+      if (g.t === 'fan') {
+        g.fuel = g.max = values.fan;
+        this.fans.push(g);
+      }
+      if (g.t === 'cannon') this.cannons.push(g);
+    }
+    this.used = new Set(); // pieces that have fired (each fires once per run)
+    this.chain = 0;
+    this.lastFire = -99;
+    this.chainPay = 0;
+    this.fired = 0;
+    this.bestChain = 0;
+    this.maxY = this.gainY = this.y;
+    this.gainT = 0;
+    this.still = 0;
+    this.hold = null; // {g, k}: inside a cannon
+    this.trail = [];
+    this.trailT = 0;
+    this.events = []; // {t, x, y, text, chain}: pop-ups for the view
+    this.done = false;
+    this.result = null;
+  }
+  height(y) {
+    return Math.max(0, (y === undefined ? this.y : y) - this.R) / this.B.Cell;
+  }
+  chainActive() {
+    return this.chain > 1 && this.t - this.lastFire < this.B.ChainWindow;
+  }
+  fire(g) {
+    this.used.add(g.p);
+    this.chain = this.t - this.lastFire < this.B.ChainWindow ? this.chain + 1 : 1;
+    this.lastFire = this.t;
+    const pay = this.chain * this.v.chain;
+    this.chainPay += pay;
+    this.fired++;
+    this.bestChain = Math.max(this.bestChain, this.chain);
+    this.events.push({ t: this.t, x: g.x, y: g.y + 22, chain: this.chain, text: (this.chain > 1 ? 'Chain x' + this.chain + '  ' : '') + '+$' + pay, type: g.t });
+  }
+  hitSegment(o) {
+    const R = this.R;
+    const [ax, ay, bx, by] = o.s;
+    const ex = bx - ax;
+    const ey = by - ay;
+    const u = A.util.clamp(((this.x - ax) * ex + (this.y - ay) * ey) / (ex * ex + ey * ey), 0, 1);
+    const px = ax + ex * u;
+    const py = ay + ey * u;
+    const dx = this.x - px;
+    const dy = this.y - py;
+    const d = Math.hypot(dx, dy);
+    if (d >= R || d < 1e-6) return;
+    const nx = dx / d;
+    const ny = dy / d;
+    this.x = px + nx * R;
+    this.y = py + ny * R;
+    const g = o.g;
+    if (g.t === 'pad' && !this.used.has(g.p) && nx * g.n.x + ny * g.n.y > 0.3) {
+      // Landed on top of a fresh pad: launch along its direction, keeping half the sideways speed.
+      const tx = g.n.y;
+      const ty = -g.n.x;
+      const vt = (this.vx * tx + this.vy * ty) * 0.5;
+      this.vx = g.n.x * this.v.pad + tx * vt;
+      this.vy = g.n.y * this.v.pad + ty * vt;
+      this.fire(g);
+      return;
+    }
+    const vn = this.vx * nx + this.vy * ny;
+    if (vn < 0) {
+      this.vx -= (1 + o.e) * vn * nx;
+      this.vy -= (1 + o.e) * vn * ny;
+      const tx = -ny;
+      const ty = nx;
+      const vt = this.vx * tx + this.vy * ty;
+      this.vx -= tx * vt * 0.01;
+      this.vy -= ty * vt * 0.01;
+    }
+  }
+  hitBumper(g) {
+    const dx = this.x - g.x;
+    const dy = this.y - g.y;
+    const d = Math.hypot(dx, dy);
+    const m = this.R + 13;
+    if (d >= m || d < 1e-6) return;
+    const nx = dx / d;
+    const ny = dy / d;
+    this.x = g.x + nx * m;
+    this.y = g.y + ny * m;
+    const vn = this.vx * nx + this.vy * ny;
+    if (!this.used.has(g.p)) {
+      // Fresh bumper: bounce off, pushed outward, at least at bumper speed.
+      let vx = this.vx;
+      let vy = this.vy;
+      if (vn < 0) {
+        vx -= 2 * vn * nx;
+        vy -= 2 * vn * ny;
+      }
+      const sp = Math.max(Math.hypot(vx, vy), this.v.bumper);
+      const q = Math.hypot(vx, vy) || 1;
+      vx = vx / q + nx * 0.6;
+      vy = vy / q + ny * 0.6;
+      const k = Math.hypot(vx, vy);
+      this.vx = (vx / k) * sp;
+      this.vy = (vy / k) * sp;
+      this.fire(g);
+    } else if (vn < 0) {
+      this.vx -= 1.5 * vn * nx;
+      this.vy -= 1.5 * vn * ny;
+    }
+  }
+  step() {
+    if (this.done) return;
+    const B = this.B;
+    const dt = this.dt;
+    const R = this.R;
+    this.t += dt;
+    if (this.hold) {
+      const h = this.hold;
+      h.k -= dt;
+      this.x = h.g.x;
+      this.y = h.g.y;
+      if (h.k <= 0) {
+        this.vx = h.g.d.x * this.v.cannon;
+        this.vy = h.g.d.y * this.v.cannon;
+        this.x += h.g.d.x * 20;
+        this.y += h.g.d.y * 20;
+        this.hold = null;
+        this.gainT = this.t;
+      }
+      this.track();
+      return;
+    }
+    this.vy -= B.Gravity * dt;
+    const C = B.Cell;
+    for (const f of this.fans) {
+      if (f.fuel <= 0) continue;
+      const dx = this.x - f.x;
+      const dy = this.y - f.y;
+      const along = dx * f.d.x + dy * f.d.y;
+      const across = Math.abs(dx * f.d.y - dy * f.d.x);
+      if (along > -C / 2 && along < C * B.FanRange && across < C * 0.45) {
+        if (!this.used.has(f.p)) this.fire(f);
+        this.vx += f.d.x * B.FanForce * dt;
+        this.vy += f.d.y * B.FanForce * dt;
+        f.fuel -= dt;
+      }
+    }
+    const sp = Math.hypot(this.vx, this.vy);
+    if (sp > B.MaxSpeed) {
+      this.vx *= B.MaxSpeed / sp;
+      this.vy *= B.MaxSpeed / sp;
+    }
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    const W = B.Cols * C;
+    if (this.x < R) {
+      this.x = R;
+      if (this.vx < 0) this.vx *= -B.WallBounce;
+    }
+    if (this.x > W - R) {
+      this.x = W - R;
+      if (this.vx > 0) this.vx *= -B.WallBounce;
+    }
+    if (this.y < R && this.t > 0.3) {
+      this.y = R;
+      this.finish('Hit the ground');
+      return;
+    }
+    for (const o of this.segs) this.hitSegment(o);
+    for (const g of this.bumpers) this.hitBumper(g);
+    for (const g of this.boosters) {
+      if (!this.used.has(g.p) && Math.hypot(this.x - g.x, this.y - g.y) < 18) {
+        this.vx += g.d.x * this.v.booster;
+        this.vy += g.d.y * this.v.booster;
+        this.fire(g);
+      }
+    }
+    for (const g of this.cannons) {
+      if (!this.used.has(g.p) && Math.hypot(this.x - g.x, this.y - g.y) < 16) {
+        this.fire(g);
+        this.hold = { g, k: B.CannonHold };
+        this.vx = this.vy = 0;
+        break;
+      }
+    }
+    this.track();
+  }
+  track() {
+    const B = this.B;
+    if (this.y > this.maxY) this.maxY = this.y;
+    if (this.y > this.gainY + 5) {
+      this.gainY = this.y;
+      this.gainT = this.t;
+    }
+    this.trailT += this.dt;
+    if (this.trailT >= 1 / 30) {
+      this.trailT = 0;
+      if (this.trail.length < 6000) this.trail.push(Math.round(this.x), Math.round(this.y));
+    }
+    this.still = !this.hold && Math.hypot(this.vx, this.vy) < 20 ? this.still + this.dt : 0;
+    if (this.still > B.RestTime) this.finish('Came to rest');
+    else if (this.t - this.gainT > B.StallTime) this.finish('Stopped climbing');
+    else if (this.t > B.MaxRunTime) this.finish('Time up');
+  }
+  finish(reason) {
+    if (this.done) return;
+    this.done = true;
+    this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t };
+  }
+  // Advances by real time (seconds); returns the number of steps taken.
+  advance(seconds) {
+    this.acc = (this.acc || 0) + seconds;
+    let n = 0;
+    while (this.acc >= this.dt && !this.done && n < 5000) {
+      this.step();
+      this.acc -= this.dt;
+      n++;
+    }
+    return n;
+  }
+  // Runs to the end at once (Skip, tests, balance tools).
+  runToEnd() {
+    const max = Math.ceil((this.B.MaxRunTime + 5) / this.dt);
+    for (let i = 0; i < max && !this.done; i++) this.step();
+    if (!this.done) this.finish('Time up');
+    return this.result;
+  }
+};
+
+};
+gdjs.GameCode.userFunc0x8c0d98 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: the world view (sky, tower, pieces, ball) =====
+// Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
+// Scene y points down, world y points up: scene y = -world y x K.
+// The layer "" camera is zoomed so the tower fills the screen width; this.game.cam is the world
+// height shown at the bottom of the view (just above the tray).
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Layout = {
+  TOP: 112, // top bar height (screen px)
+  TRAY: 340, // bottom tray height
+};
+
+// A thin wrapper over GDevelop's shape painter (PrimitiveDrawing::Drawer) with colours as "r;g;b".
+A.Paint = class {
+  constructor(o) {
+    this.o = o;
+    o.setOutlineSize(0);
+  }
+  rect(x1, y1, x2, y2, color, alpha) {
+    const o = this.o;
+    o.setOutlineSize(0);
+    o.setFillColor(color);
+    o.setFillOpacity(alpha === undefined ? 255 : alpha);
+    o.drawRectangle(x1, y1, x2, y2);
+  }
+  round(x1, y1, x2, y2, r, color, alpha, line, lineW) {
+    const o = this.o;
+    o.setOutlineSize(line ? lineW || 3 : 0);
+    if (line) {
+      o.setOutlineColor(line);
+      o.setOutlineOpacity(255);
+    }
+    o.setFillColor(color);
+    o.setFillOpacity(alpha === undefined ? 255 : alpha);
+    o.drawRoundedRectangle(x1, y1, x2, y2, r);
+    o.setOutlineSize(0);
+  }
+  circle(x, y, r, color, alpha) {
+    const o = this.o;
+    o.setOutlineSize(0);
+    o.setFillColor(color);
+    o.setFillOpacity(alpha === undefined ? 255 : alpha);
+    o.drawCircle(x, y, r);
+  }
+  ellipse(x, y, w, h, color, alpha) {
+    const o = this.o;
+    o.setOutlineSize(0);
+    o.setFillColor(color);
+    o.setFillOpacity(alpha === undefined ? 255 : alpha);
+    o.drawEllipse(x, y, w, h);
+  }
+  line(x1, y1, x2, y2, w, color, alpha) {
+    const o = this.o;
+    o.setOutlineColor(color);
+    o.setOutlineOpacity(alpha === undefined ? 255 : alpha);
+    o.drawLineV2(x1, y1, x2, y2, w);
+  }
+  poly(pts, color, alpha) {
+    const o = this.o;
+    o.setOutlineSize(0);
+    o.setFillColor(color);
+    o.setFillOpacity(alpha === undefined ? 255 : alpha);
+    o.beginFillPath(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) o.drawPathLineTo(pts[i], pts[i + 1]);
+    o.closePath();
+    o.endFillPath();
+  }
+};
+
+A.View = class {
+  constructor(scene, game) {
+    this.scene = scene;
+    this.game = game;
+    this.K = 2;
+    this.sky = new A.Paint(A.create(scene, 'SkyPaint', 'Sky', 0));
+    this.world = new A.Paint(A.create(scene, 'WorldPaint', '', 1));
+    this.pieceSprites = [];
+    this.ball = A.create(scene, 'Ball', '', 40);
+    this.launcherBase = A.create(scene, 'Launcher', '', 30);
+    this.launcherBase.setAnimationName('base');
+    this.launcherBarrel = A.create(scene, 'Launcher', '', 29);
+    this.launcherBarrel.setAnimationName('barrel');
+  }
+  // Screen metrics: px per world unit, the view's bottom edge on screen.
+  metrics() {
+    const g = this.scene.getGame();
+    const W = g.getGameResolutionWidth();
+    const H = g.getGameResolutionHeight();
+    const B = A.data.balance;
+    const ww = B.Cols * B.Cell;
+    const ppu = W / ww;
+    return { W, H, ww, ppu, bottom: H - A.Layout.TRAY, top: A.Layout.TOP };
+  }
+  toScreen(x, y) {
+    const m = this.metrics();
+    return [x * m.ppu, m.bottom - (y - this.game.cam) * m.ppu];
+  }
+  toWorld(sx, sy) {
+    const m = this.metrics();
+    return [sx / m.ppu, this.game.cam + (m.bottom - sy) / m.ppu];
+  }
+  // World heights visible on screen (bottom of the view to the top of the screen).
+  visible() {
+    const m = this.metrics();
+    return [this.game.cam - A.Layout.TRAY / m.ppu, this.game.cam + m.bottom / m.ppu];
+  }
+  applyCamera() {
+    const m = this.metrics();
+    const K = this.K;
+    const layer = this.scene.getLayer('');
+    layer.setCameraZoom(m.ppu / K);
+    layer.setCameraX((m.ww * K) / 2);
+    const centreY = this.game.cam + (m.bottom - m.H / 2) / m.ppu;
+    layer.setCameraY(-centreY * K);
+  }
+  skyColor(m) {
+    const S = A.data.sky;
+    if (!S.length) return '120;180;240';
+    m = Math.max(0, m);
+    for (let i = 1; i < S.length; i++) {
+      const [a, ca] = S[i - 1];
+      const [b, cb] = S[i];
+      if (m <= b) return A.util.mix(ca, cb, (m - a) / (b - a));
+    }
+    return S[S.length - 1][1];
+  }
+  render() {
+    const g = this.game;
+    const m = this.metrics();
+    const B = A.data.balance;
+    const C = B.Cell;
+    const K = this.K;
+    this.applyCamera();
+    // ---- sky: horizontal bands coloured by the height they show
+    const bands = 32;
+    for (let i = 0; i < bands; i++) {
+      const y1 = (m.H * i) / bands;
+      const y2 = (m.H * (i + 1)) / bands + 1;
+      const wy = this.toWorld(0, (y1 + y2) / 2)[1];
+      this.sky.rect(0, y1, m.W, y2, this.skyColor(wy / C));
+    }
+    const w = this.world;
+    const X = (x) => x * K;
+    const Y = (y) => -y * K;
+    const [lo, hi] = this.visible();
+    const ww = m.ww;
+    // ---- stars (high up) and clouds (low down), fixed per 200-unit chunk
+    for (let ch = Math.floor(lo / 200); ch <= Math.ceil(hi / 200); ch++) {
+      const h = (ch * 200) / C;
+      const r = A.util.hash;
+      if (h > 45) {
+        const a = Math.round(A.util.clamp((h - 45) / 60, 0, 0.9) * 255);
+        for (let i = 0; i < 8; i++) {
+          const sx = r(ch * 31 + i) * ww;
+          const sy = ch * 200 + r(ch * 17 + i * 7) * 200;
+          w.rect(X(sx), Y(sy), X(sx) + 3, Y(sy) + 3, '255;255;255', a);
+        }
+      }
+      if (h > 3 && h < 60 && r(ch * 91) > 0.35) {
+        const cx = r(ch * 13) * ww;
+        const cy = ch * 200 + r(ch * 5) * 200;
+        const a = Math.round(90 * A.util.clamp((60 - h) / 25, 0, 1));
+        for (let i = 0; i < 3; i++) w.ellipse(X(cx + i * 18 - 18), Y(cy + (i === 1 ? 6 : 0)), 88, 44, '255;255;255', a);
+      }
+    }
+    // ---- ground and tower walls
+    w.rect(X(0), Y(0), X(ww), Y(-300), '61;139;58');
+    w.rect(X(0), Y(0) - 12, X(ww), Y(0), '92;184;92');
+    w.rect(X(0) - 10, Y(hi + 10), X(0) + 8, Y(0), '75;81;112');
+    w.rect(X(ww) - 8, Y(hi + 10), X(ww) + 10, Y(0), '75;81;112');
+    // ---- height ticks every 5 m, and the best height
+    for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) w.rect(X(0), Y(h * C + B.BallRadius) - 2, X(12), Y(h * C + B.BallRadius) + 2, '255;255;255', 110);
+    const P = A.Save.profile;
+    if (P.best > 0) {
+      const by = Y(P.best * C + B.BallRadius);
+      for (let x = 0; x < ww; x += 14) w.rect(X(x), by - 2, X(Math.min(ww, x + 8)), by + 2, '255;207;51');
+    }
+    const top = B.Base + P.rows * C;
+    const building = g.mode !== 'run';
+    if (building) {
+      // owned rows: the grid you build in
+      for (let c = 0; c <= B.Cols; c++) w.line(X(c * C), Y(B.Base), X(c * C), Y(top), 2, '255;255;255', 40);
+      for (let r = 0; r <= P.rows; r++) w.line(X(0), Y(B.Base + r * C), X(ww), Y(B.Base + r * C), 2, '255;255;255', 40);
+      // the next floor, for sale
+      w.rect(X(0), Y(top + C), X(ww), Y(top), '11;14;32', 110);
+      for (let x = -C; x < ww; x += 18) {
+        // diagonal hatching, clipped to the tower
+        let x1 = x;
+        let y1 = top;
+        let x2 = x + C;
+        let y2 = top + C;
+        if (x1 < 0) {
+          y1 -= x1;
+          x1 = 0;
+        }
+        if (x2 > ww) {
+          y2 -= x2 - ww;
+          x2 = ww;
+        }
+        w.line(X(x1), Y(y1), X(x2), Y(y2), 6, '255;255;255', 22);
+      }
+      // the last run, dotted
+      const t = P.trail;
+      for (let i = 2; i + 1 < t.length; i += 4) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 3, '255;255;255', 170);
+    }
+    // ---- fan beams
+    const sim = g.mode === 'run' || g.mode === 'result' ? g.sim : null;
+    const fans = sim ? sim.fans : S_fans(P);
+    for (const f of fans) {
+      const left = f.max ? Math.max(0, f.fuel / f.max) : 1;
+      if (left <= 0) continue;
+      const d = f.d;
+      const nx = d.y;
+      const ny = -d.x;
+      const hw = C * 0.45;
+      const L = C * B.FanRange;
+      const pts = [f.x - nx * hw, f.y - ny * hw, f.x + nx * hw, f.y + ny * hw, f.x + nx * hw + d.x * L, f.y + ny * hw + d.y * L, f.x - nx * hw + d.x * L, f.y - ny * hw + d.y * L];
+      w.poly(pts.map((v, i) => (i % 2 ? Y(v) : X(v))), '60;195;255', Math.round(46 * left));
+    }
+    // ---- the ball's recent path
+    if (sim && g.mode === 'run') {
+      const t = sim.trail;
+      const n = t.length;
+      const from = Math.max(2, n - 40);
+      for (let i = from; i + 1 < n; i += 2) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 6, '255;220;80', Math.round(((i - from) / 40) * 200));
+      if (n >= 2) w.line(X(t[n - 2]), Y(t[n - 1]), X(sim.x), Y(sim.y), 6, '255;220;80', 200);
+    }
+    // ---- sprites
+    this.syncPieces(sim);
+    const L = A.data.launcher;
+    this.launcherBase.setPosition(X(L.X), Y(0));
+    this.launcherBarrel.setPosition(X(L.X), Y(L.Y));
+    this.launcherBarrel.setAngle(L.Angles[P.aim % L.Angles.length] || 0);
+    if (sim) {
+      this.ball.hide(false);
+      this.ball.setPosition(X(sim.x), Y(sim.y));
+    } else this.ball.hide(true);
+  }
+  syncPieces(sim) {
+    const P = A.Save.profile;
+    const geos = sim ? sim.geos : P.pieces.map((p) => A.pieceGeo(A.data, p));
+    const K = this.K;
+    for (let i = 0; i < geos.length; i++) {
+      let o = this.pieceSprites[i];
+      if (!o) o = this.pieceSprites[i] = A.create(this.scene, 'Piece', '', 20);
+      const g = geos[i];
+      o.hide(false);
+      if (o.getAnimationName() !== g.t) o.setAnimationName(g.t);
+      o.setPosition(g.x * K, -g.y * K);
+      if (g.t === 'ramp') {
+        o.setAngle(-g.a);
+        o.setScaleX((g.len * K) / 128);
+      } else {
+        o.setAngle(g.a);
+        o.setScaleX(1);
+      }
+      const spent = sim && (g.t === 'fan' ? g.fuel <= 0 : sim.used.has(g.p));
+      o.setColor(spent ? '110;112;130' : '255;255;255');
+      o.setOpacity(spent ? 170 : 255);
+    }
+    for (let i = geos.length; i < this.pieceSprites.length; i++) this.pieceSprites[i].hide(true);
+  }
+  // Labels on the world (drawn by the UI so they stay sharp): height marks, best, the floor for sale, pop-ups.
+  labels(ui) {
+    const g = this.game;
+    const B = A.data.balance;
+    const C = B.Cell;
+    const P = A.Save.profile;
+    const m = this.metrics();
+    const [lo, hi] = this.visible();
+    const inView = (sy) => sy > m.top + 16 && sy < m.bottom - 6;
+    for (let h = Math.max(5, Math.floor(lo / C / 5) * 5); h * C < hi; h += 5) {
+      const [sx, sy] = this.toScreen(14, h * C + B.BallRadius);
+      if (inView(sy)) ui.text(h + ' m', sx + 6, sy, 22, '255;255;255', 'left', 0, { alpha: 180 });
+    }
+    if (P.best > 0) {
+      const [, sy] = this.toScreen(0, P.best * C + B.BallRadius);
+      if (inView(sy - 18)) ui.text('Best ' + P.best.toFixed(1) + ' m', m.W - 14, sy - 18, 22, '255;207;51', 'right');
+    }
+    if (g.mode === 'build' || g.mode === 'shop') {
+      const [, sy] = this.toScreen(0, B.Base + (P.rows + 0.5) * C);
+      const price = A.Eco.rowPrice();
+      if (inView(sy)) ui.text(P.rows >= B.MaxRows ? 'Top floor' : 'Tap to build floor ' + (P.rows + 1) + ' · ' + A.util.money(price), m.W / 2, sy, 26, P.money >= price ? '255;207;51' : '230;232;245', 'center');
+    }
+    if (g.mode === 'run' && g.sim) {
+      const s = g.sim;
+      for (const e of s.events) {
+        const age = s.t - e.t;
+        if (age > 1.4) continue;
+        const [sx, sy] = this.toScreen(e.x, e.y + age * 30);
+        if (inView(sy)) ui.text(e.text, sx, sy, 28, '255;207;51', 'center', 0, { alpha: Math.round(255 * (1 - age / 1.4)), outline: true });
+      }
+    }
+  }
+};
+
+// Fans on the track while building (full fuel).
+function S_fans(P) {
+  return P.pieces.filter((p) => p.t === 'fan').map((p) => A.pieceGeo(A.data, p));
+}
+
+};
+gdjs.GameCode.userFunc0x92a280 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: interface drawing (immediate mode) =====
+// Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
+// pool of UiText objects. Buttons register tap areas (tags such as "launch" or "buy:pad"); a tap is
+// matched against the areas drawn in the previous frame, which is what the player saw.
+// Two levels: the base (top bar, tray) and the "top" level for sheets (shop, results), which
+// covers the base and takes every tap while it is open.
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Theme = {
+  ink: '243;245;255',
+  muted: '169;176;214',
+  accent: '255;207;51',
+  go: '255;90;54',
+  panel: '32;38;74',
+  panelDark: '14;18;38',
+  button: '46;54;102',
+  buttonOn: '74;86;166',
+  dark: '27;27;27',
+};
+
+A.UI = class {
+  constructor(scene) {
+    this.scene = scene;
+    this.base = new A.Paint(A.create(scene, 'UiPaint', 'UI', 10));
+    this.over = new A.Paint(A.create(scene, 'UiPaint', 'UI', 30));
+    this.texts = [];
+    this.ti = 0;
+    this.hits = [];
+    this.next = [];
+    this.top = false;
+    this.pointer = null;
+  }
+  get W() {
+    return this.scene.getGame().getGameResolutionWidth();
+  }
+  get H() {
+    return this.scene.getGame().getGameResolutionHeight();
+  }
+  begin() {
+    this.base.o.clear();
+    this.over.o.clear();
+    this.ti = 0;
+    this.next = [];
+    this.top = false;
+  }
+  end() {
+    for (let i = this.ti; i < this.texts.length; i++) this.texts[i].hide(true);
+    this.hits = this.next;
+  }
+  // Draw on the sheet level from here on (until the frame ends).
+  sheet() {
+    this.top = true;
+    this.next.push({ tag: null, x: 0, y: 0, w: this.W, h: this.H, blocker: true, top: true });
+  }
+  get paint() {
+    return this.top ? this.over : this.base;
+  }
+  rect(x, y, w, h, color, alpha) {
+    this.paint.rect(x, y, x + w, y + h, color, alpha);
+  }
+  round(x, y, w, h, r, color, alpha, line, lineW) {
+    this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);
+  }
+  // A label. y is its vertical middle; align is left / center / right around x. maxW shrinks the size to fit.
+  text(str, x, y, size, color, align, maxW, opts) {
+    opts = opts || {};
+    str = String(str);
+    let o = this.texts[this.ti];
+    if (!o) {
+      o = A.create(this.scene, 'UiText', 'UI', 20);
+      this.texts.push(o);
+    }
+    this.ti++;
+    o.hide(false);
+    o.setZOrder(this.top ? 40 : 20);
+    const key = str + '|' + size + '|' + (maxW || 0) + '|' + !!opts.outline;
+    if (o._key !== key) {
+      o._key = key;
+      o.setText(str);
+      o.setOutlineEnabled(!!opts.outline);
+      if (opts.outline) {
+        o.setOutlineColor('20;16;30');
+        o.setOutlineThickness(Math.max(3, Math.round(size / 7)));
+      }
+      let s = size;
+      o.setCharacterSize(s);
+      while (maxW && s > 12 && o.getWidth() > maxW) o.setCharacterSize(--s);
+    }
+    o.setColor(color || A.Theme.ink);
+    o.setOpacity(opts.alpha === undefined ? 255 : opts.alpha);
+    const w = o.getWidth();
+    o.setX(align === 'center' ? x - w / 2 : align === 'right' ? x - w : x);
+    o.setY(y - o.getHeight() / 2);
+    return o;
+  }
+  pressed(x, y, w, h) {
+    const p = this.pointer;
+    return p && p.down && !p.dragging && p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h;
+  }
+  // A button: a rounded box with a label (and an optional second line), registered for taps.
+  button(tag, x, y, w, h, label, opts) {
+    opts = opts || {};
+    const T = A.Theme;
+    let color = opts.color || T.button;
+    if (opts.disabled) color = '58;62;88';
+    else if (this.pressed(x, y, w, h)) color = A.util.mix(color, '0;0;0', 0.25);
+    this.round(x, y, w, h, opts.radius || 18, color, 255, opts.line, opts.lineW);
+    const tc = opts.disabled ? '140;144;170' : opts.textColor || T.ink;
+    const size = opts.size || 30;
+    if (opts.sub) {
+      this.text(label, x + w / 2, y + h / 2 - size * 0.45, size, tc, 'center', w - 16);
+      this.text(opts.sub, x + w / 2, y + h / 2 + size * 0.6, Math.round(size * 0.7), tc, 'center', w - 16, { alpha: 220 });
+    } else this.text(label, x + w / 2, y + h / 2, size, tc, 'center', w - 16);
+    this.next.push({ tag, x, y, w, h, disabled: !!opts.disabled, top: this.top });
+  }
+  // What a tap at (x, y) hits: {tag} for a button, {blocked} when a sheet is open, or {} for the world.
+  hitTest(x, y) {
+    const hasTop = this.hits.some((h) => h.top);
+    for (let i = this.hits.length - 1; i >= 0; i--) {
+      const h = this.hits[i];
+      if (hasTop && !h.top) continue;
+      if (x < h.x || x > h.x + h.w || y < h.y || y > h.y + h.h) continue;
+      if (h.blocker) return { blocked: true };
+      if (h.disabled) return { blocked: true, tag: null };
+      return { tag: h.tag };
+    }
+    return hasTop ? { blocked: true } : {};
+  }
+  // For the play-tests: the area of a button drawn in the last frame.
+  findHit(tag) {
+    const h = this.hits.find((x) => x.tag === tag);
+    return h ? { x: h.x, y: h.y, w: h.w, h: h.h, disabled: h.disabled } : null;
+  }
+};
+
+};
+gdjs.GameCode.userFunc0x92a430 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: the game (build, run, results, shop) =====
+// One scene ("Game"). Modes:
+//   build  - place, turn and remove pieces in the floors you own; scroll the tower by dragging
+//   run    - watch: the ball launches and the track does the rest (A.Sim)
+//   result - the run's earnings
+//   shop   - pieces, upgrades, floors (over the build view)
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Game = class {
+  constructor(scene) {
+    A.game = this;
+    this.scene = scene;
+    A.loadData(scene);
+    A.Save.load();
+    A.Viewport.fit(scene.getGame());
+    A.Input.sceneStarted();
+    this.view = new A.View(scene, this);
+    this.ui = new A.UI(scene);
+    this.mode = 'build';
+    this.sel = null;
+    this.speed = 1;
+    this.cam = -40;
+    this.sim = null;
+    this.pay = null;
+    this.msg = null; // a short message over the tray: {text, until}
+    this.shopScroll = 0;
+    this.resetArm = false;
+    this.pickDefault();
+  }
+  get P() {
+    return A.Save.profile;
+  }
+  pickDefault() {
+    const owned = A.data.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0).map((p) => p.Id);
+    if (this.sel !== 'erase' && !owned.includes(this.sel)) this.sel = owned.find((t) => A.Eco.available(t) > 0) || owned[0] || 'erase';
+  }
+  say(text, ms) {
+    this.msg = { text, until: Date.now() + (ms || 1800) };
+  }
+  camMax() {
+    const m = this.view.metrics();
+    const B = A.data.balance;
+    return Math.max(-40, B.Base + (this.P.rows + 1) * B.Cell - (m.bottom - m.top) / m.ppu * 0.6);
+  }
+  update() {
+    const dt = Math.min(0.05, this.scene.getElapsedTime() / 1000);
+    A.Viewport.fit(this.scene.getGame());
+    const inp = A.Input.poll(this.scene);
+    this.ui.pointer = inp;
+    this.handleInput(inp);
+    if (this.mode === 'run') this.updateRun(dt);
+    this.view.render();
+    this.ui.begin();
+    this.view.labels(this.ui);
+    this.drawUI();
+    this.ui.end();
+  }
+
+  // ---------------------------------------------------------------- input
+  handleInput(inp) {
+    const m = this.view.metrics();
+    if (inp.tap) {
+      const [x, y] = inp.tap;
+      const h = this.ui.hitTest(x, y);
+      if (h.tag) this.onButton(h.tag);
+      else if (!h.blocked && this.mode === 'build' && y > m.top && y < m.bottom) this.tapWorld(x, y);
+    }
+    if (inp.dragging) {
+      if (this.mode === 'build' && inp.startY > m.top && inp.startY < m.bottom) {
+        this.cam = A.util.clamp(this.cam + inp.drag / m.ppu, -40, this.camMax());
+      } else if (this.mode === 'shop') this.shopScroll -= inp.drag;
+    }
+  }
+  tapWorld(sx, sy) {
+    const P = this.P;
+    const D = A.data;
+    const B = D.balance;
+    const L = D.launcher;
+    const [x, y] = this.view.toWorld(sx, sy);
+    if (Math.hypot(x - L.X, y - L.Y - 8) < 30) {
+      P.aim = (P.aim + 1) % L.Angles.length;
+      A.Save.write();
+      const a = L.Angles[P.aim];
+      return this.say('Launcher aimed ' + (a > 0 ? a + '° right' : a < 0 ? -a + '° left' : 'straight up'), 1500);
+    }
+    const c = Math.floor(x / B.Cell);
+    const r = Math.floor((y - B.Base) / B.Cell);
+    if (c < 0 || c >= B.Cols || r < 0) return;
+    if (r === P.rows) return this.buyRow();
+    if (r > P.rows) return;
+    const i = P.pieces.findIndex((p) => p.c === c && p.r === r);
+    if (i >= 0) {
+      if (this.sel === 'erase') P.pieces.splice(i, 1);
+      else {
+        const p = P.pieces[i];
+        p.o = (p.o + 1) % D.piece[p.t].Rotations.length;
+      }
+    } else if (this.sel && this.sel !== 'erase') {
+      if (A.Eco.available(this.sel) <= 0) return this.say('No ' + D.piece[this.sel].Name.toLowerCase() + 's left. Buy more in the Shop.');
+      P.pieces.push({ t: this.sel, c, r, o: 0 });
+    }
+    A.Save.write();
+  }
+  buyRow() {
+    const price = A.Eco.rowPrice();
+    if (this.P.rows >= A.data.balance.MaxRows) return this.say('This is the top floor.');
+    if (A.Eco.buyRow()) this.say('Floor ' + this.P.rows + ' built', 1500);
+    else this.say('Floor ' + (this.P.rows + 1) + ' costs ' + A.util.money(price), 1500);
+  }
+  onButton(tag) {
+    const [kind, arg] = tag.split(':');
+    if (kind === 'sel') this.sel = arg;
+    else if (kind === 'launch') this.startRun();
+    else if (kind === 'shop') {
+      this.mode = 'shop';
+      this.resetArm = false;
+    } else if (kind === 'close' || kind === 'back') {
+      if (kind === 'back') this.cam = this.buildCam; // back where you were building before the launch
+      this.mode = 'build';
+      this.sim = null;
+      this.cam = A.util.clamp(this.cam, -40, this.camMax());
+      this.pickDefault();
+    } else if (kind === 'speed') this.speed = this.speed === 1 ? 3 : 1;
+    else if (kind === 'skip') {
+      this.sim.runToEnd();
+      this.finishRun(true);
+    } else if (kind === 'buy') {
+      if (A.Eco.buyPiece(arg)) this.sel = arg;
+    } else if (kind === 'up') A.Eco.buyUpgrade(arg);
+    else if (kind === 'row') A.Eco.buyRow();
+    else if (kind === 'cash') {
+      this.P.money += A.data.balance.TestCash;
+      A.Save.write();
+    } else if (kind === 'clear') {
+      this.P.pieces = [];
+      A.Save.write();
+    } else if (kind === 'reset') {
+      if (this.resetArm) {
+        A.Save.reset();
+        this.resetArm = false;
+        this.cam = -40;
+        this.sel = null;
+        this.pickDefault();
+      } else this.resetArm = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- run
+  startRun() {
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues());
+    this.buildCam = this.cam;
+    this.pay = null;
+    this.doneFor = 0;
+    this.mode = 'run';
+  }
+  updateRun(dt) {
+    const s = this.sim;
+    if (!s.done) s.advance(dt * this.speed);
+    if (s.done) {
+      if (!this.pay) this.finishRun(false);
+      this.doneFor += dt;
+      if (this.doneFor > 0.7) this.mode = 'result';
+    }
+    const m = this.view.metrics();
+    const target = Math.max(-40, s.y - ((m.bottom - m.top) / m.ppu) * 0.45);
+    this.cam += (target - this.cam) * Math.min(1, dt * 5 * this.speed);
+  }
+  finishRun(now) {
+    if (!this.pay) this.pay = A.Eco.payRun(this.sim);
+    if (now) this.mode = 'result';
+  }
+
+  // ---------------------------------------------------------------- interface
+  drawUI() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const P = this.P;
+    const top = A.Layout.TOP;
+    // top bar
+    ui.rect(0, 0, W, top, T.panelDark, 235);
+    ui.text('Ascend', 24, 44, 46, T.ink, 'left', W * 0.4);
+    ui.text('Prototype · placeholder art', 26, 88, 20, T.muted, 'left', W * 0.42);
+    const best = 'Best ' + P.best.toFixed(1) + ' m';
+    const money = A.util.money(P.money);
+    const pw = (s) => Math.max(120, s.length * 17 + 36);
+    const bw = pw(best);
+    const mw = pw(money);
+    ui.round(W - 16 - bw, 30, bw, 56, 28, T.panel);
+    ui.text(best, W - 16 - bw / 2, 58, 26, T.ink, 'center', bw - 20);
+    ui.round(W - 28 - bw - mw, 30, mw, 56, 28, T.panel);
+    ui.text(money, W - 28 - bw - mw / 2, 58, 28, T.accent, 'center', mw - 20);
+    // run read-out
+    if (this.mode === 'run' && this.sim) {
+      ui.text(this.sim.height().toFixed(1) + ' m', W / 2, top + 64, 64, T.ink, 'center', 0, { outline: true });
+      if (this.sim.chainActive()) ui.text('Chain x' + this.sim.chain, W / 2, top + 124, 34, T.accent, 'center', 0, { outline: true });
+    }
+    this.drawTray();
+    if (this.mode === 'result') this.drawResult();
+    if (this.mode === 'shop') this.drawShop();
+  }
+  hint() {
+    if (this.msg && Date.now() < this.msg.until) return this.msg.text;
+    const P = this.P;
+    const Hn = A.data.hints || {};
+    if (this.mode !== 'build') return '';
+    if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
+    if (P.runs < 3) return Hn.Trail || '';
+    return '';
+  }
+  drawTray() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const y0 = H - A.Layout.TRAY;
+    const hint = this.hint();
+    if (hint) {
+      ui.round(16, y0 - 64, W - 32, 52, 16, '0;0;0', 160);
+      ui.text(hint, W / 2, y0 - 38, 24, T.ink, 'center', W - 56);
+    }
+    ui.rect(0, y0, W, A.Layout.TRAY, T.panel);
+    const pad = 16;
+    if (this.mode === 'run') {
+      const bw = (W - pad * 3) / 3;
+      ui.button('speed', pad, y0 + 24, bw, 110, 'Speed x' + this.speed, { size: 32 });
+      ui.button('skip', pad * 2 + bw, y0 + 24, W - pad * 3 - bw, 110, 'Skip to result', { color: T.go, size: 36 });
+      ui.text('Watch your contraption go!', W / 2, y0 + 190, 26, T.muted, 'center', W - 40);
+      return;
+    }
+    const D = A.data;
+    const types = D.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0);
+    const items = types.map((p) => ({ tag: 'sel:' + p.Id, id: p.Id, name: p.Name, color: p.Color, count: A.Eco.available(p.Id) }));
+    items.push({ tag: 'sel:erase', id: 'erase', name: 'Remove', color: '140;140;150' });
+    const per = 4;
+    const gap = 10;
+    const bw = (W - pad * 2 - gap * (per - 1)) / per;
+    const bh = 96;
+    items.forEach((it, i) => {
+      const x = pad + (i % per) * (bw + gap);
+      const y = y0 + 14 + Math.floor(i / per) * (bh + gap);
+      const on = this.sel === it.id;
+      ui.button(it.tag, x, y, bw, bh, '', { color: on ? T.buttonOn : T.button, line: on ? T.accent : null, lineW: 4 });
+      ui.round(x + bw / 2 - 16, y + 14, 32, 32, it.id === 'erase' ? 16 : 8, it.color);
+      ui.text(it.name, x + bw / 2, y + 70, 24, T.ink, 'center', bw - 12);
+      if (it.count !== undefined) ui.text(String(it.count), x + bw - 12, y + 22, 24, it.count > 0 ? T.accent : '255;120;120', 'right');
+    });
+    const ay = y0 + 14 + 2 * (bh + gap) + 8;
+    const sw = (W - pad * 3) * 0.34;
+    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 34 });
+    ui.button('launch', pad * 2 + sw, ay, W - pad * 3 - sw, 100, 'Launch', { color: T.go, size: 40 });
+  }
+  drawResult() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const r = this.sim.result;
+    const pay = this.pay;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const h = 830;
+    const y0 = H - h;
+    ui.round(0, y0, W, h + 40, 36, T.panel);
+    const x = 32;
+    ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
+    ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
+    if (pay.record) ui.text('New best height!', x, y0 + 190, 30, T.accent, 'left');
+    const rows = [
+      ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
+      ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
+    ];
+    if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
+    let y = y0 + 240;
+    for (const [name, sub, v] of rows) {
+      ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+      ui.text(name, x, y + 34, 30, T.ink, 'left');
+      ui.text(sub, x, y + 70, 22, T.muted, 'left', W - 2 * x - 120);
+      ui.text(A.util.money(v), W - x, y + 48, 32, T.accent, 'right');
+      y += 104;
+    }
+    ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+    ui.text('Total', x, y + 44, 34, T.ink, 'left');
+    ui.text(A.util.money(pay.total), W - x, y + 44, 44, T.accent, 'right');
+    ui.button('back', x, H - 140, W - 2 * x, 104, 'Back to building', { color: T.go, size: 36 });
+  }
+  shopRows() {
+    const D = A.data;
+    const E = A.Eco;
+    const P = this.P;
+    const rows = [{ head: 'Pieces' }];
+    for (const p of D.pieces) {
+      const price = E.piecePrice(p.Id);
+      rows.push({ name: p.Name, note: 'own ' + (P.own[p.Id] || 0), sub: p.Info, tag: 'buy:' + p.Id, label: A.util.money(price), off: P.money < price, swatch: p.Color });
+    }
+    rows.push({ head: 'Upgrades' });
+    for (const u of D.upgrades) {
+      const mx = E.maxed(u.Id);
+      const price = E.upgradePrice(u.Id);
+      rows.push({ name: u.Name, note: 'level ' + (P.lv[u.Id] || 0), sub: E.describe(u.Id) + (mx ? ' · max' : ' → ' + E.describe(u.Id, (P.lv[u.Id] || 0) + 1)), tag: 'up:' + u.Id, label: mx ? 'Max' : A.util.money(price), off: mx || P.money < price });
+    }
+    rows.push({ head: 'Tower' });
+    const top = P.rows >= D.balance.MaxRows;
+    rows.push({ name: 'Build floor ' + (P.rows + 1), sub: 'One more row of squares to build in', tag: 'row', label: top ? 'Max' : A.util.money(E.rowPrice()), off: top || P.money < E.rowPrice() });
+    rows.push({ head: 'Prototype tools' });
+    rows.push({ name: 'Test cash', sub: 'For trying later pieces quickly', tag: 'cash', label: '+' + A.util.money(D.balance.TestCash) });
+    rows.push({ name: 'Clear track', sub: 'Returns every piece to your tray', tag: 'clear', label: 'Clear' });
+    rows.push({ name: 'Reset progress', sub: 'Starts over from nothing', tag: 'reset', label: this.resetArm ? 'Tap again' : 'Reset' });
+    return rows;
+  }
+  drawShop() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const y0 = A.Layout.TOP + 12;
+    ui.round(0, y0, W, H - y0 + 40, 36, T.panel);
+    ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
+    ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
+    ui.button('close', W - 32 - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
+    const listTop = y0 + 140;
+    const listBottom = H - 24;
+    const rows = this.shopRows();
+    const heights = rows.map((r) => (r.head ? 64 : 124));
+    const total = heights.reduce((a, b) => a + b, 0);
+    this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
+    let y = listTop - this.shopScroll;
+    const x = 32;
+    rows.forEach((r, i) => {
+      const h = heights[i];
+      const visible = y >= listTop - 2 && y + h <= listBottom + 2;
+      if (visible) {
+        if (r.head) ui.text(r.head, x, y + 38, 26, T.muted, 'left');
+        else {
+          ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+          let nx = x;
+          if (r.swatch) {
+            ui.round(x, y + 26, 28, 28, 7, r.swatch);
+            nx += 42;
+          }
+          const bw = 170;
+          const tw = W - 2 * x - bw - 20 - (nx - x);
+          const name = ui.text(r.name, nx, y + 40, 30, T.ink, 'left', tw);
+          if (r.note) ui.text(r.note, nx + name.getWidth() + 12, y + 42, 22, T.muted, 'left');
+          ui.text(r.sub, x, y + 86, 22, T.muted, 'left', W - 2 * x - bw - 20);
+          ui.button(r.tag, W - x - bw, y + 20, bw, 84, r.label, { color: T.accent, textColor: T.dark, disabled: !!r.off, size: 30 });
+        }
+      }
+      y += h;
+    });
+  }
+
+  // For the play-tests.
+  debugState() {
+    const P = this.P;
+    return {
+      mode: this.mode,
+      money: P.money,
+      best: P.best,
+      runs: P.runs,
+      rows: P.rows,
+      pieces: P.pieces.map((p) => ({ ...p })),
+      own: { ...P.own },
+      lv: { ...P.lv },
+      aim: P.aim,
+      sel: this.sel,
+      cam: this.cam,
+      sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,
+      pay: this.pay,
+    };
+  }
+};
+
+};
+gdjs.GameCode.userFunc0x8c2978 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// Start the game once every system above is defined.
+runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
+
+};
+gdjs.GameCode.eventsList0 = function(runtimeScene) {
+
+{
+
+
+gdjs.GameCode.userFunc0x91a330(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x91a4e0(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x8c0bc0(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x8c0d98(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x92a280(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x92a430(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x8c2978(runtimeScene);
+
+}
+
+
+};gdjs.GameCode.userFunc0x8ecb50 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+const game = runtimeScene.__ascend;
+if (game) game.update();
+
+};
+gdjs.GameCode.eventsList1 = function(runtimeScene) {
+
+{
+
+
+let isConditionTrue_0 = false;
+isConditionTrue_0 = false;
+isConditionTrue_0 = gdjs.evtTools.runtimeScene.sceneJustBegins(runtimeScene);
+if (isConditionTrue_0) {
+
+{ //Subevents
+gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
+}
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x8ecb50(runtimeScene);
+
+}
+
+
+};
+
+gdjs.GameCode.func = function(runtimeScene) {
+runtimeScene.getOnceTriggers().startNewFrame();
+
+gdjs.GameCode.GDSkyPaintObjects1.length = 0;
+gdjs.GameCode.GDSkyPaintObjects2.length = 0;
+gdjs.GameCode.GDWorldPaintObjects1.length = 0;
+gdjs.GameCode.GDWorldPaintObjects2.length = 0;
+gdjs.GameCode.GDUiPaintObjects1.length = 0;
+gdjs.GameCode.GDUiPaintObjects2.length = 0;
+gdjs.GameCode.GDPieceObjects1.length = 0;
+gdjs.GameCode.GDPieceObjects2.length = 0;
+gdjs.GameCode.GDBallObjects1.length = 0;
+gdjs.GameCode.GDBallObjects2.length = 0;
+gdjs.GameCode.GDLauncherObjects1.length = 0;
+gdjs.GameCode.GDLauncherObjects2.length = 0;
+gdjs.GameCode.GDUiTextObjects1.length = 0;
+gdjs.GameCode.GDUiTextObjects2.length = 0;
+
+gdjs.GameCode.eventsList1(runtimeScene);
+gdjs.GameCode.GDSkyPaintObjects1.length = 0;
+gdjs.GameCode.GDSkyPaintObjects2.length = 0;
+gdjs.GameCode.GDWorldPaintObjects1.length = 0;
+gdjs.GameCode.GDWorldPaintObjects2.length = 0;
+gdjs.GameCode.GDUiPaintObjects1.length = 0;
+gdjs.GameCode.GDUiPaintObjects2.length = 0;
+gdjs.GameCode.GDPieceObjects1.length = 0;
+gdjs.GameCode.GDPieceObjects2.length = 0;
+gdjs.GameCode.GDBallObjects1.length = 0;
+gdjs.GameCode.GDBallObjects2.length = 0;
+gdjs.GameCode.GDLauncherObjects1.length = 0;
+gdjs.GameCode.GDLauncherObjects2.length = 0;
+gdjs.GameCode.GDUiTextObjects1.length = 0;
+gdjs.GameCode.GDUiTextObjects2.length = 0;
+
+
+return;
+
+}
+
+gdjs['GameCode'] = gdjs.GameCode;

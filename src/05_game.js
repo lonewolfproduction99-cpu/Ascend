@@ -1,0 +1,375 @@
+// ===== Ascend: the game (build, run, results, shop) =====
+// One scene ("Game"). Modes:
+//   build  - place, turn and remove pieces in the floors you own; scroll the tower by dragging
+//   run    - watch: the ball launches and the track does the rest (A.Sim)
+//   result - the run's earnings
+//   shop   - pieces, upgrades, floors (over the build view)
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Game = class {
+  constructor(scene) {
+    A.game = this;
+    this.scene = scene;
+    A.loadData(scene);
+    A.Save.load();
+    A.Viewport.fit(scene.getGame());
+    A.Input.sceneStarted();
+    this.view = new A.View(scene, this);
+    this.ui = new A.UI(scene);
+    this.mode = 'build';
+    this.sel = null;
+    this.speed = 1;
+    this.cam = -40;
+    this.sim = null;
+    this.pay = null;
+    this.msg = null; // a short message over the tray: {text, until}
+    this.shopScroll = 0;
+    this.resetArm = false;
+    this.pickDefault();
+  }
+  get P() {
+    return A.Save.profile;
+  }
+  pickDefault() {
+    const owned = A.data.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0).map((p) => p.Id);
+    if (this.sel !== 'erase' && !owned.includes(this.sel)) this.sel = owned.find((t) => A.Eco.available(t) > 0) || owned[0] || 'erase';
+  }
+  say(text, ms) {
+    this.msg = { text, until: Date.now() + (ms || 1800) };
+  }
+  camMax() {
+    const m = this.view.metrics();
+    const B = A.data.balance;
+    return Math.max(-40, B.Base + (this.P.rows + 1) * B.Cell - (m.bottom - m.top) / m.ppu * 0.6);
+  }
+  update() {
+    const dt = Math.min(0.05, this.scene.getElapsedTime() / 1000);
+    A.Viewport.fit(this.scene.getGame());
+    const inp = A.Input.poll(this.scene);
+    this.ui.pointer = inp;
+    this.handleInput(inp);
+    if (this.mode === 'run') this.updateRun(dt);
+    this.view.render();
+    this.ui.begin();
+    this.view.labels(this.ui);
+    this.drawUI();
+    this.ui.end();
+  }
+
+  // ---------------------------------------------------------------- input
+  handleInput(inp) {
+    const m = this.view.metrics();
+    if (inp.tap) {
+      const [x, y] = inp.tap;
+      const h = this.ui.hitTest(x, y);
+      if (h.tag) this.onButton(h.tag);
+      else if (!h.blocked && this.mode === 'build' && y > m.top && y < m.bottom) this.tapWorld(x, y);
+    }
+    if (inp.dragging) {
+      if (this.mode === 'build' && inp.startY > m.top && inp.startY < m.bottom) {
+        this.cam = A.util.clamp(this.cam + inp.drag / m.ppu, -40, this.camMax());
+      } else if (this.mode === 'shop') this.shopScroll -= inp.drag;
+    }
+  }
+  tapWorld(sx, sy) {
+    const P = this.P;
+    const D = A.data;
+    const B = D.balance;
+    const L = D.launcher;
+    const [x, y] = this.view.toWorld(sx, sy);
+    if (Math.hypot(x - L.X, y - L.Y - 8) < 30) {
+      P.aim = (P.aim + 1) % L.Angles.length;
+      A.Save.write();
+      const a = L.Angles[P.aim];
+      return this.say('Launcher aimed ' + (a > 0 ? a + '° right' : a < 0 ? -a + '° left' : 'straight up'), 1500);
+    }
+    const c = Math.floor(x / B.Cell);
+    const r = Math.floor((y - B.Base) / B.Cell);
+    if (c < 0 || c >= B.Cols || r < 0) return;
+    if (r === P.rows) return this.buyRow();
+    if (r > P.rows) return;
+    const i = P.pieces.findIndex((p) => p.c === c && p.r === r);
+    if (i >= 0) {
+      if (this.sel === 'erase') P.pieces.splice(i, 1);
+      else {
+        const p = P.pieces[i];
+        p.o = (p.o + 1) % D.piece[p.t].Rotations.length;
+      }
+    } else if (this.sel && this.sel !== 'erase') {
+      if (A.Eco.available(this.sel) <= 0) return this.say('No ' + D.piece[this.sel].Name.toLowerCase() + 's left. Buy more in the Shop.');
+      P.pieces.push({ t: this.sel, c, r, o: 0 });
+    }
+    A.Save.write();
+  }
+  buyRow() {
+    const price = A.Eco.rowPrice();
+    if (this.P.rows >= A.data.balance.MaxRows) return this.say('This is the top floor.');
+    if (A.Eco.buyRow()) this.say('Floor ' + this.P.rows + ' built', 1500);
+    else this.say('Floor ' + (this.P.rows + 1) + ' costs ' + A.util.money(price), 1500);
+  }
+  onButton(tag) {
+    const [kind, arg] = tag.split(':');
+    if (kind === 'sel') this.sel = arg;
+    else if (kind === 'launch') this.startRun();
+    else if (kind === 'shop') {
+      this.mode = 'shop';
+      this.resetArm = false;
+    } else if (kind === 'close' || kind === 'back') {
+      if (kind === 'back') this.cam = this.buildCam; // back where you were building before the launch
+      this.mode = 'build';
+      this.sim = null;
+      this.cam = A.util.clamp(this.cam, -40, this.camMax());
+      this.pickDefault();
+    } else if (kind === 'speed') this.speed = this.speed === 1 ? 3 : 1;
+    else if (kind === 'skip') {
+      this.sim.runToEnd();
+      this.finishRun(true);
+    } else if (kind === 'buy') {
+      if (A.Eco.buyPiece(arg)) this.sel = arg;
+    } else if (kind === 'up') A.Eco.buyUpgrade(arg);
+    else if (kind === 'row') A.Eco.buyRow();
+    else if (kind === 'cash') {
+      this.P.money += A.data.balance.TestCash;
+      A.Save.write();
+    } else if (kind === 'clear') {
+      this.P.pieces = [];
+      A.Save.write();
+    } else if (kind === 'reset') {
+      if (this.resetArm) {
+        A.Save.reset();
+        this.resetArm = false;
+        this.cam = -40;
+        this.sel = null;
+        this.pickDefault();
+      } else this.resetArm = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- run
+  startRun() {
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues());
+    this.buildCam = this.cam;
+    this.pay = null;
+    this.doneFor = 0;
+    this.mode = 'run';
+  }
+  updateRun(dt) {
+    const s = this.sim;
+    if (!s.done) s.advance(dt * this.speed);
+    if (s.done) {
+      if (!this.pay) this.finishRun(false);
+      this.doneFor += dt;
+      if (this.doneFor > 0.7) this.mode = 'result';
+    }
+    const m = this.view.metrics();
+    const target = Math.max(-40, s.y - ((m.bottom - m.top) / m.ppu) * 0.45);
+    this.cam += (target - this.cam) * Math.min(1, dt * 5 * this.speed);
+  }
+  finishRun(now) {
+    if (!this.pay) this.pay = A.Eco.payRun(this.sim);
+    if (now) this.mode = 'result';
+  }
+
+  // ---------------------------------------------------------------- interface
+  drawUI() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const P = this.P;
+    const top = A.Layout.TOP;
+    // top bar
+    ui.rect(0, 0, W, top, T.panelDark, 235);
+    ui.text('Ascend', 24, 44, 46, T.ink, 'left', W * 0.4);
+    ui.text('Prototype · placeholder art', 26, 88, 20, T.muted, 'left', W * 0.42);
+    const best = 'Best ' + P.best.toFixed(1) + ' m';
+    const money = A.util.money(P.money);
+    const pw = (s) => Math.max(120, s.length * 17 + 36);
+    const bw = pw(best);
+    const mw = pw(money);
+    ui.round(W - 16 - bw, 30, bw, 56, 28, T.panel);
+    ui.text(best, W - 16 - bw / 2, 58, 26, T.ink, 'center', bw - 20);
+    ui.round(W - 28 - bw - mw, 30, mw, 56, 28, T.panel);
+    ui.text(money, W - 28 - bw - mw / 2, 58, 28, T.accent, 'center', mw - 20);
+    // run read-out
+    if (this.mode === 'run' && this.sim) {
+      ui.text(this.sim.height().toFixed(1) + ' m', W / 2, top + 64, 64, T.ink, 'center', 0, { outline: true });
+      if (this.sim.chainActive()) ui.text('Chain x' + this.sim.chain, W / 2, top + 124, 34, T.accent, 'center', 0, { outline: true });
+    }
+    this.drawTray();
+    if (this.mode === 'result') this.drawResult();
+    if (this.mode === 'shop') this.drawShop();
+  }
+  hint() {
+    if (this.msg && Date.now() < this.msg.until) return this.msg.text;
+    const P = this.P;
+    const Hn = A.data.hints || {};
+    if (this.mode !== 'build') return '';
+    if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
+    if (P.runs < 3) return Hn.Trail || '';
+    return '';
+  }
+  drawTray() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const y0 = H - A.Layout.TRAY;
+    const hint = this.hint();
+    if (hint) {
+      ui.round(16, y0 - 64, W - 32, 52, 16, '0;0;0', 160);
+      ui.text(hint, W / 2, y0 - 38, 24, T.ink, 'center', W - 56);
+    }
+    ui.rect(0, y0, W, A.Layout.TRAY, T.panel);
+    const pad = 16;
+    if (this.mode === 'run') {
+      const bw = (W - pad * 3) / 3;
+      ui.button('speed', pad, y0 + 24, bw, 110, 'Speed x' + this.speed, { size: 32 });
+      ui.button('skip', pad * 2 + bw, y0 + 24, W - pad * 3 - bw, 110, 'Skip to result', { color: T.go, size: 36 });
+      ui.text('Watch your contraption go!', W / 2, y0 + 190, 26, T.muted, 'center', W - 40);
+      return;
+    }
+    const D = A.data;
+    const types = D.pieces.filter((p) => (this.P.own[p.Id] || 0) > 0);
+    const items = types.map((p) => ({ tag: 'sel:' + p.Id, id: p.Id, name: p.Name, color: p.Color, count: A.Eco.available(p.Id) }));
+    items.push({ tag: 'sel:erase', id: 'erase', name: 'Remove', color: '140;140;150' });
+    const per = 4;
+    const gap = 10;
+    const bw = (W - pad * 2 - gap * (per - 1)) / per;
+    const bh = 96;
+    items.forEach((it, i) => {
+      const x = pad + (i % per) * (bw + gap);
+      const y = y0 + 14 + Math.floor(i / per) * (bh + gap);
+      const on = this.sel === it.id;
+      ui.button(it.tag, x, y, bw, bh, '', { color: on ? T.buttonOn : T.button, line: on ? T.accent : null, lineW: 4 });
+      ui.round(x + bw / 2 - 16, y + 14, 32, 32, it.id === 'erase' ? 16 : 8, it.color);
+      ui.text(it.name, x + bw / 2, y + 70, 24, T.ink, 'center', bw - 12);
+      if (it.count !== undefined) ui.text(String(it.count), x + bw - 12, y + 22, 24, it.count > 0 ? T.accent : '255;120;120', 'right');
+    });
+    const ay = y0 + 14 + 2 * (bh + gap) + 8;
+    const sw = (W - pad * 3) * 0.34;
+    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 34 });
+    ui.button('launch', pad * 2 + sw, ay, W - pad * 3 - sw, 100, 'Launch', { color: T.go, size: 40 });
+  }
+  drawResult() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const r = this.sim.result;
+    const pay = this.pay;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const h = 830;
+    const y0 = H - h;
+    ui.round(0, y0, W, h + 40, 36, T.panel);
+    const x = 32;
+    ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
+    ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
+    if (pay.record) ui.text('New best height!', x, y0 + 190, 30, T.accent, 'left');
+    const rows = [
+      ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
+      ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
+    ];
+    if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
+    let y = y0 + 240;
+    for (const [name, sub, v] of rows) {
+      ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+      ui.text(name, x, y + 34, 30, T.ink, 'left');
+      ui.text(sub, x, y + 70, 22, T.muted, 'left', W - 2 * x - 120);
+      ui.text(A.util.money(v), W - x, y + 48, 32, T.accent, 'right');
+      y += 104;
+    }
+    ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+    ui.text('Total', x, y + 44, 34, T.ink, 'left');
+    ui.text(A.util.money(pay.total), W - x, y + 44, 44, T.accent, 'right');
+    ui.button('back', x, H - 140, W - 2 * x, 104, 'Back to building', { color: T.go, size: 36 });
+  }
+  shopRows() {
+    const D = A.data;
+    const E = A.Eco;
+    const P = this.P;
+    const rows = [{ head: 'Pieces' }];
+    for (const p of D.pieces) {
+      const price = E.piecePrice(p.Id);
+      rows.push({ name: p.Name, note: 'own ' + (P.own[p.Id] || 0), sub: p.Info, tag: 'buy:' + p.Id, label: A.util.money(price), off: P.money < price, swatch: p.Color });
+    }
+    rows.push({ head: 'Upgrades' });
+    for (const u of D.upgrades) {
+      const mx = E.maxed(u.Id);
+      const price = E.upgradePrice(u.Id);
+      rows.push({ name: u.Name, note: 'level ' + (P.lv[u.Id] || 0), sub: E.describe(u.Id) + (mx ? ' · max' : ' → ' + E.describe(u.Id, (P.lv[u.Id] || 0) + 1)), tag: 'up:' + u.Id, label: mx ? 'Max' : A.util.money(price), off: mx || P.money < price });
+    }
+    rows.push({ head: 'Tower' });
+    const top = P.rows >= D.balance.MaxRows;
+    rows.push({ name: 'Build floor ' + (P.rows + 1), sub: 'One more row of squares to build in', tag: 'row', label: top ? 'Max' : A.util.money(E.rowPrice()), off: top || P.money < E.rowPrice() });
+    rows.push({ head: 'Prototype tools' });
+    rows.push({ name: 'Test cash', sub: 'For trying later pieces quickly', tag: 'cash', label: '+' + A.util.money(D.balance.TestCash) });
+    rows.push({ name: 'Clear track', sub: 'Returns every piece to your tray', tag: 'clear', label: 'Clear' });
+    rows.push({ name: 'Reset progress', sub: 'Starts over from nothing', tag: 'reset', label: this.resetArm ? 'Tap again' : 'Reset' });
+    return rows;
+  }
+  drawShop() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const y0 = A.Layout.TOP + 12;
+    ui.round(0, y0, W, H - y0 + 40, 36, T.panel);
+    ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
+    ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
+    ui.button('close', W - 32 - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
+    const listTop = y0 + 140;
+    const listBottom = H - 24;
+    const rows = this.shopRows();
+    const heights = rows.map((r) => (r.head ? 64 : 124));
+    const total = heights.reduce((a, b) => a + b, 0);
+    this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
+    let y = listTop - this.shopScroll;
+    const x = 32;
+    rows.forEach((r, i) => {
+      const h = heights[i];
+      const visible = y >= listTop - 2 && y + h <= listBottom + 2;
+      if (visible) {
+        if (r.head) ui.text(r.head, x, y + 38, 26, T.muted, 'left');
+        else {
+          ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+          let nx = x;
+          if (r.swatch) {
+            ui.round(x, y + 26, 28, 28, 7, r.swatch);
+            nx += 42;
+          }
+          const bw = 170;
+          const tw = W - 2 * x - bw - 20 - (nx - x);
+          const name = ui.text(r.name, nx, y + 40, 30, T.ink, 'left', tw);
+          if (r.note) ui.text(r.note, nx + name.getWidth() + 12, y + 42, 22, T.muted, 'left');
+          ui.text(r.sub, x, y + 86, 22, T.muted, 'left', W - 2 * x - bw - 20);
+          ui.button(r.tag, W - x - bw, y + 20, bw, 84, r.label, { color: T.accent, textColor: T.dark, disabled: !!r.off, size: 30 });
+        }
+      }
+      y += h;
+    });
+  }
+
+  // For the play-tests.
+  debugState() {
+    const P = this.P;
+    return {
+      mode: this.mode,
+      money: P.money,
+      best: P.best,
+      runs: P.runs,
+      rows: P.rows,
+      pieces: P.pieces.map((p) => ({ ...p })),
+      own: { ...P.own },
+      lv: { ...P.lv },
+      aim: P.aim,
+      sel: this.sel,
+      cam: this.cam,
+      sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,
+      pay: this.pay,
+    };
+  }
+};

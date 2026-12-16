@@ -1,0 +1,7 @@
+{
+ "studio": "Lone Wolf Production",
+ "entries": [
+  {"patterns": ["fonts/Fredoka-*.ttf"], "what": "Fredoka font", "source": "third-party", "author": "The Fredoka Project Authors", "license": "SIL Open Font License 1.1 (art/third_party/fredoka/OFL.txt)", "url": "https://fonts.google.com/specimen/Fredoka"},
+  {"patterns": ["sprites/*"], "what": "Pieces, ball and launcher sprites", "source": "placeholder", "author": "tools/make_placeholder_art.py (code-drawn shapes)"}
+ ]
+}

@@ -1,0 +1,73 @@
+# Ascend: notes for Claude sessions
+
+Ascend is a portrait mobile game made with GDevelop 5. You build a contraption of pieces (ramps, jump pads, bumpers, boosters, fans, cannons) in a tower, launch a ball and watch the contraption fling it upward. The runs are **watch only**: there is no input during a run.
+
+- **Pay:** height, plus a chain bonus for pieces that fire in quick succession.
+- **Spending:** money buys pieces, upgrades and more floors (rows to build in).
+- **Prototype:** the first prototype was a plain web page (Contraption Climb). This repo is the GDevelop version, made by the same owner as Retro Knight (`lonewolfproduction99-cpu/RetroKnight`), and it follows the same pipeline.
+
+## Done (v0.1)
+
+- **Loop:** build → run → result → build, and a shop. Placeholder art; the name is final.
+- **Once per run:** every piece except the ramp fires once per run (fans run until their fuel is spent). This rule stops endless loops and makes it a Rube Goldberg puzzle.
+- **Last run:** the last run's path is drawn dotted while building.
+- **Tests:** `smoke` scenario plus `tools/sim/run.js` checks.
+
+## Architecture
+
+- **The project is generated:** `game/Ascend.json` is built by `python3 tools/build_project.py` from:
+  - `data/game_data.json` (every top-level table becomes a global variable);
+  - `src/*.js` (the external events `Systems`, one JS block per file, in file-name order, namespace `gdjs.Ascend`);
+  - `game/assets/`.
+- **Editor work:** `MyEvents` belongs to the owner and is kept on rebuild. `tools/sync_from_gdevelop.py` copies editor edits back. The build refuses to overwrite unsynced edits (`game/.build_stamp.json`).
+- **One scene, `Game`:**
+  - Layers are `Sky` (gradient painter, screen coordinates), `""` (world: painter plus sprites) and `UI`.
+  - `A.Game` (`src/05_game.js`) has modes `build` / `run` / `result` / `shop`.
+- **Physics: `src/02_sim.js` (`A.Sim`)**
+  - It is deterministic: fixed step `1/StepsPerSecond`, no randomness. The same track always gives the same flight. Keep it that way.
+  - It uses no GDevelop API, so `node tools/sim/run.js` runs it in Node. Run it after changing physics or numbers.
+  - The world is y-up, 50 units per cell, 7 columns. Rows start at `Balance.Base`. The launcher sits below row 0.
+  - Angles are degrees from straight up, clockwise (`A.util.dir`). The ramp is the exception: its value is a slope, positive rising to the right.
+- **View: `src/03_view.js`**
+  - Scene units are world × 2 (`K`), so sprites are drawn at 2×. Scene y = −world y × K.
+  - The layer camera is zoomed so the tower fills the screen width. `game.cam` is the world height at the bottom of the view, just above the tray (`A.Layout.TRAY`).
+  - Use `view.toScreen` / `toWorld` for every mapping.
+- **UI: `src/04_ui.js`** is immediate mode.
+  - Shape painters draw it every frame, with a pool of `UiText` objects.
+  - `ui.button(tag, ...)` registers tap areas; taps match the previous frame's areas.
+  - `ui.sheet()` starts the modal level: shop and results cover the base level and take every tap.
+  - Tests find buttons with `ui.findHit(tag)`.
+- **Save: `src/01_save.js`**
+  - `A.Save.profile` is the single source of truth, stored in localStorage `ascend.save` and mirrored to `.bak`.
+  - `A.Save.upgrade()` fills in fields older saves lack, so saves keep loading as the game grows.
+  - `A.Eco` handles prices, buying and run pay.
+- **Input:** `A.Input` is in `src/00_core.js`. It drops ghost taps (the imitation mouse click phones send after a touch, a repeat tap within `GhostTapMs`) and detects drags (`DragStart` px). A drag never places pieces.
+
+## Toolchain (same as Retro Knight, verified in the cloud container)
+
+- **GDevelop CLI export:** download `GDevelop-5-5.6.285-linux.zip` from `https://github.com/4ian/GDevelop/releases/download/v5.6.285/` with plain curl (the gh API is not available for that repo), unzip it, then run `tools/export.sh <dir> docs`. It needs `xvfb-run`.
+- **Play-tests:** `node tools/test/play.js docs <out> smoke`.
+  - Always run `python3 tools/build_project.py` and re-export first: the build embeds `src/`.
+  - Taps and drags go through CDP touch events, and taps are confirmed through `A.tapCount`.
+  - Harmless warnings, already filtered: `Unable to find texture for resource ""`, the swiftshader `GL Driver Message`, and sometimes `409` (GDevelop analytics).
+- **Placeholder art:** `python3 tools/make_placeholder_art.py` (Pillow). It never overwrites a file whose `art/asset_sources.json` entry is not `placeholder`.
+- **Play-test link:** `python3 tools/publish/make_link_build.py <dir>`, then publish every file in `<dir>/build` (`index.html` is the page). The current link is https://claude.ai/artifact/ESPEqbcg69ZTNamoYCEg65 (private to the owner unless shared).
+
+## Asset rule (same as Retro Knight)
+
+- **No generative AI** in anything players see or hear. Code is fine.
+- **Code-drawn placeholders** are allowed while marked `placeholder` in `art/asset_sources.json`, and the game says "placeholder art".
+- **Third-party assets:** only CC0, CC-BY, OFL or a commercial-OK licence. Keep the licence in `art/third_party/<pack>/`. The font is Fredoka (OFL).
+
+## Next ideas (not built)
+
+- **Moving pieces:** seesaw, dominoes, swinging hammer.
+- **Pieces:** portals and magnets.
+- **Biomes:** new biomes with different gravity.
+- **Social:** ghost replay of the best run, and track codes to share.
+- **Platform:** Playgama Bridge (copy `src/13_platform.js` from Retro Knight) and sound.
+
+## Conventions
+
+- Commit messages end with the Co-Authored-By / Claude-Session lines.
+- Never claim an untested feature works.

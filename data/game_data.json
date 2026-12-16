@@ -1,0 +1,230 @@
+{
+ "Balance": {
+  "Cell": 50,
+  "Cols": 7,
+  "Base": 60,
+  "BallRadius": 9,
+  "Gravity": 900,
+  "StepsPerSecond": 240,
+  "MaxSpeed": 2400,
+  "WallBounce": 0.6,
+  "RampBounce": 0.45,
+  "PlateBounce": 0.3,
+  "FanForce": 1700,
+  "FanRange": 4,
+  "CannonHold": 0.35,
+  "ChainWindow": 2.5,
+  "StallTime": 7,
+  "RestTime": 1,
+  "MaxRunTime": 60,
+  "RecordBonus": 0.25,
+  "StartMoney": 0,
+  "StartRows": 6,
+  "MaxRows": 80,
+  "RowPriceBase": 25,
+  "RowPriceGrowth": 1.28,
+  "PiecePriceGrowth": 1.2,
+  "UpgradePriceGrowth": 1.55,
+  "MaxLevel": 12,
+  "TestCash": 500,
+  "DragStart": 14,
+  "GhostTapMs": 350,
+  "TouchMouseMs": 800
+ },
+ "Launcher": {
+  "X": 175,
+  "Y": 14,
+  "Angles": [
+   8,
+   16,
+   0,
+   -8,
+   -16
+  ]
+ },
+ "Pieces": [
+  {
+   "Id": "ramp",
+   "Name": "Ramp",
+   "Price": 15,
+   "StartOwned": 1,
+   "Rotations": [
+    45,
+    -45,
+    0
+   ],
+   "Color": "176;137;104",
+   "Info": "Passive slope. Never wears out."
+  },
+  {
+   "Id": "pad",
+   "Name": "Jump pad",
+   "Price": 30,
+   "StartOwned": 2,
+   "Rotations": [
+    0,
+    25,
+    -25
+   ],
+   "Color": "67;196;90",
+   "Info": "Launches the ball that lands on it. Once per run."
+  },
+  {
+   "Id": "bumper",
+   "Name": "Bumper",
+   "Price": 45,
+   "StartOwned": 0,
+   "Rotations": [
+    0
+   ],
+   "Color": "255;77;77",
+   "Info": "Kicks the ball away fast. Once per run."
+  },
+  {
+   "Id": "booster",
+   "Name": "Booster",
+   "Price": 60,
+   "StartOwned": 0,
+   "Rotations": [
+    0,
+    45,
+    90,
+    -90,
+    -45
+   ],
+   "Color": "255;157;46",
+   "Info": "Speeds the ball up as it passes. Once per run."
+  },
+  {
+   "Id": "fan",
+   "Name": "Fan",
+   "Price": 90,
+   "StartOwned": 0,
+   "Rotations": [
+    0,
+    30,
+    -30
+   ],
+   "Color": "60;195;255",
+   "Info": "Blows the ball until its fuel runs out."
+  },
+  {
+   "Id": "cannon",
+   "Name": "Cannon",
+   "Price": 150,
+   "StartOwned": 0,
+   "Rotations": [
+    0,
+    30,
+    60,
+    90,
+    -90,
+    -60,
+    -30
+   ],
+   "Color": "155;107;255",
+   "Info": "Catches the ball and fires it. Once per run."
+  }
+ ],
+ "Upgrades": [
+  {
+   "Id": "launch",
+   "Name": "Launcher power",
+   "Price": 30,
+   "Base": 600,
+   "PerLevel": 70,
+   "Format": "{v} speed",
+   "Decimals": 0
+  },
+  {
+   "Id": "pad",
+   "Name": "Pad power",
+   "Price": 35,
+   "Base": 780,
+   "PerLevel": 70,
+   "Format": "{v} speed",
+   "Decimals": 0
+  },
+  {
+   "Id": "bumper",
+   "Name": "Bumper kick",
+   "Price": 45,
+   "Base": 650,
+   "PerLevel": 60,
+   "Format": "{v} speed",
+   "Decimals": 0
+  },
+  {
+   "Id": "booster",
+   "Name": "Booster push",
+   "Price": 50,
+   "Base": 380,
+   "PerLevel": 45,
+   "Format": "+{v} speed",
+   "Decimals": 0
+  },
+  {
+   "Id": "fan",
+   "Name": "Fan fuel",
+   "Price": 60,
+   "Base": 1,
+   "PerLevel": 0.25,
+   "Format": "{v} s",
+   "Decimals": 2
+  },
+  {
+   "Id": "cannon",
+   "Name": "Cannon power",
+   "Price": 70,
+   "Base": 950,
+   "PerLevel": 80,
+   "Format": "{v} speed",
+   "Decimals": 0
+  },
+  {
+   "Id": "chain",
+   "Name": "Chain bonus",
+   "Price": 40,
+   "Base": 5,
+   "PerLevel": 2,
+   "Format": "${v} per link",
+   "Decimals": 0
+  },
+  {
+   "Id": "pay",
+   "Name": "Height pay",
+   "Price": 40,
+   "Base": 3,
+   "PerLevel": 0.6,
+   "Format": "${v} per m",
+   "Decimals": 1
+  }
+ ],
+ "Sky": [
+  [
+   0,
+   "154;216;255"
+  ],
+  [
+   30,
+   "91;143;224"
+  ],
+  [
+   70,
+   "43;58;122"
+  ],
+  [
+   120,
+   "11;15;42"
+  ],
+  [
+   220,
+   "2;3;8"
+  ]
+ ],
+ "Hints": {
+  "First": "Pick a piece below, then tap a square to place it.",
+  "Placed": "Tap a piece to turn it. Tap the launcher to aim. Then Launch.",
+  "Trail": "The dotted line is your last run. Put pads where the ball falls."
+ }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Ascend",
+  "short_name": "Ascend",
+  "id": "com.lonewolfproduction.ascend",
+  "description": "Build a contraption of ramps, pads and cannons, then watch it fling the ball sky-high.",
+  "orientation": "portrait",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "black",
+  "categories": ["games", "entertainment"],
+  "icons": []
+}
