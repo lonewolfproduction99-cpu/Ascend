@@ -14,6 +14,10 @@ Ascend is a portrait mobile game made with GDevelop 5. You build a contraption o
 - **Gold bonus pad:** a gold pad sits on the ground in one column (`profile.bonusCol`). If the ball hits the ground there, the run pays `Balance.BonusPadMultiplier` (×2).
   - The column is rolled with `A.Eco.rollBonus` after every run, never the same twice in a row.
   - It is random only between runs. During a build and its run it stays put, so the physics stays deterministic. `A.Sim` takes it as `bonusCol`, and `result.bonus` / `landX` record the landing.
+- **When a run ends:** only when the ball hits the ground, or sits still on a piece for `RestTime` (it must be touching something: `contactT`).
+  - Slow or stalled in mid-air never ends a run; the owner asked for this.
+  - `MaxRunTime` (60 s) is only a safety net.
+  - `tools/sim/run.js` checks 1500 random tracks for this.
 - **Tests:** `smoke` scenario plus `tools/sim/run.js` checks.
 
 ## Architecture

@@ -55,6 +55,34 @@ check('landing on the bonus pad counts', run([], 0, null, landCol).bonus === tru
 check('landing beside the bonus pad does not', run([], 0, null, (landCol + 1) % D.balance.Cols).bonus === false);
 check('no bonus pad, no bonus', run([]).bonus === false);
 check('the bonus pad does not change the flight', run([], 0, null, landCol).height === empty.height);
+// Runs end only on the ground, or sitting still on a piece: never in mid-air. Random tracks (fixed seed).
+let seed = 12345;
+const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
+const reasons = {};
+let midAir = 0;
+let timeUp = 0;
+for (let n = 0; n < 1500; n++) {
+  const pieces = [];
+  const used = new Set();
+  const count = 1 + Math.floor(rnd() * 8);
+  for (let i = 0; i < count; i++) {
+    const def = D.pieces[Math.floor(rnd() * D.pieces.length)];
+    const c = Math.floor(rnd() * D.balance.Cols);
+    const r = Math.floor(rnd() * 10);
+    if (used.has(c + ',' + r)) continue;
+    used.add(c + ',' + r);
+    pieces.push({ t: def.Id, c, r, o: Math.floor(rnd() * def.Rotations.length) });
+  }
+  const sim = new A.Sim(D, pieces, Math.floor(rnd() * D.launcher.Angles.length), values({ pad: 3, fan: 4 }), null);
+  const res = sim.runToEnd();
+  reasons[res.reason] = (reasons[res.reason] || 0) + 1;
+  if (res.reason === 'Time up') timeUp++;
+  const onGround = sim.y <= sim.R + 0.01;
+  const onPiece = sim.t - sim.contactT < 0.05;
+  if (res.reason !== 'Time up' && !onGround && !onPiece) midAir++;
+}
+check('no run ends in mid-air (1500 random tracks)', midAir === 0, JSON.stringify(reasons));
+check('almost no run needs the time limit', timeUp <= 15, timeUp + ' of 1500');
 // Every piece type, every rotation, in every cell of a small tower: the run must always end.
 let ended = 0;
 let total = 0;

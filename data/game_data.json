@@ -14,7 +14,6 @@
   "FanRange": 4,
   "CannonHold": 0.35,
   "ChainWindow": 2.5,
-  "StallTime": 7,
   "RestTime": 1,
   "MaxRunTime": 60,
   "RecordBonus": 0.25,

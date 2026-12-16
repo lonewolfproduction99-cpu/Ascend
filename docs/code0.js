@@ -17,7 +17,7 @@ gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x8eccf0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91a470 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -156,7 +156,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x91a6b8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91a620 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -331,7 +331,7 @@ A.Eco = {
 };
 
 };
-gdjs.GameCode.userFunc0x91a8f8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91a880 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -411,9 +411,9 @@ A.Sim = class {
     this.chainPay = 0;
     this.fired = 0;
     this.bestChain = 0;
-    this.maxY = this.gainY = this.y;
-    this.gainT = 0;
-    this.still = 0;
+    this.maxY = this.y;
+    this.still = 0; // seconds spent sitting still on something
+    this.contactT = -1; // when the ball last touched a piece
     this.hold = null; // {g, k}: inside a cannon
     this.trail = [];
     this.trailT = 0;
@@ -453,6 +453,7 @@ A.Sim = class {
     const dy = this.y - py;
     const d = Math.hypot(dx, dy);
     if (d >= R || d < 1e-6) return;
+    this.contactT = this.t;
     const nx = dx / d;
     const ny = dy / d;
     this.x = px + nx * R;
@@ -485,6 +486,7 @@ A.Sim = class {
     const d = Math.hypot(dx, dy);
     const m = this.R + 13;
     if (d >= m || d < 1e-6) return;
+    this.contactT = this.t;
     const nx = dx / d;
     const ny = dy / d;
     this.x = g.x + nx * m;
@@ -528,7 +530,6 @@ A.Sim = class {
         this.x += h.g.d.x * 20;
         this.y += h.g.d.y * 20;
         this.hold = null;
-        this.gainT = this.t;
       }
       this.track();
       return;
@@ -593,18 +594,17 @@ A.Sim = class {
   track() {
     const B = this.B;
     if (this.y > this.maxY) this.maxY = this.y;
-    if (this.y > this.gainY + 5) {
-      this.gainY = this.y;
-      this.gainT = this.t;
-    }
     this.trailT += this.dt;
     if (this.trailT >= 1 / 30) {
       this.trailT = 0;
       if (this.trail.length < 6000) this.trail.push(Math.round(this.x), Math.round(this.y));
     }
-    this.still = !this.hold && Math.hypot(this.vx, this.vy) < 20 ? this.still + this.dt : 0;
+    // A run ends only on the ground (step()), or when the ball sits still ON something (a pad, ramp or bumper)
+    // for RestTime. Slow in mid-air (the top of a throw, hovering in a fan beam) never ends it.
+    // MaxRunTime is only a safety net for a ball that could never stop.
+    const touching = this.t - this.contactT < 0.05;
+    this.still = !this.hold && touching && Math.hypot(this.vx, this.vy) < 20 ? this.still + this.dt : 0;
     if (this.still > B.RestTime) this.finish('Came to rest');
-    else if (this.t - this.gainT > B.StallTime) this.finish('Stopped climbing');
     else if (this.t > B.MaxRunTime) this.finish('Time up');
   }
   finish(reason) {
@@ -634,7 +634,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x91aad0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x917a08 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -952,7 +952,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x8c0b58 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x917be0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1090,7 +1090,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x8c0d30 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x917db8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1475,7 +1475,7 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x8eece0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8c6ed8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -1486,7 +1486,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x8eccf0(runtimeScene);
+gdjs.GameCode.userFunc0x91a470(runtimeScene);
 
 }
 
@@ -1494,7 +1494,7 @@ gdjs.GameCode.userFunc0x8eccf0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91a6b8(runtimeScene);
+gdjs.GameCode.userFunc0x91a620(runtimeScene);
 
 }
 
@@ -1502,7 +1502,7 @@ gdjs.GameCode.userFunc0x91a6b8(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91a8f8(runtimeScene);
+gdjs.GameCode.userFunc0x91a880(runtimeScene);
 
 }
 
@@ -1510,7 +1510,7 @@ gdjs.GameCode.userFunc0x91a8f8(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91aad0(runtimeScene);
+gdjs.GameCode.userFunc0x917a08(runtimeScene);
 
 }
 
@@ -1518,7 +1518,7 @@ gdjs.GameCode.userFunc0x91aad0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c0b58(runtimeScene);
+gdjs.GameCode.userFunc0x917be0(runtimeScene);
 
 }
 
@@ -1526,7 +1526,7 @@ gdjs.GameCode.userFunc0x8c0b58(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c0d30(runtimeScene);
+gdjs.GameCode.userFunc0x917db8(runtimeScene);
 
 }
 
@@ -1534,12 +1534,12 @@ gdjs.GameCode.userFunc0x8c0d30(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8eece0(runtimeScene);
+gdjs.GameCode.userFunc0x8c6ed8(runtimeScene);
 
 }
 
 
-};gdjs.GameCode.userFunc0x8c7090 = function GDJSInlineCode(runtimeScene) {
+};gdjs.GameCode.userFunc0x8c71a0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -1565,7 +1565,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x8c7090(runtimeScene);
+gdjs.GameCode.userFunc0x8c71a0(runtimeScene);
 
 }
 
