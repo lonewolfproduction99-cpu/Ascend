@@ -9,6 +9,7 @@ They only stand in until the owner's art arrives. Sizes are 2x world units (a 50
   piece_fan.png      100 x 100  fan housing blowing UP
   piece_cannon.png   100 x 100  cannon, barrel pointing UP
   ball.png            40 x 40   the ball (radius 18)
+  star.png            52 x 52   a star to collect, centred
   launcher_base.png   84 x 30   origin bottom centre (on the ground)
   launcher_barrel.png 30 x 56   pivot at (15, 46), pointing UP
 Pieces that turn are drawn pointing up; the game rotates them.
@@ -113,6 +114,20 @@ def ball():
     save(im, "ball.png", 40, 40)
 
 
+def star():
+    import math
+    im, d = canvas(52, 52)
+    pts = []
+    for i in range(10):
+        a = math.pi / 5 * i - math.pi / 2
+        r = 24 if i % 2 == 0 else 11
+        pts += [26 + math.cos(a) * r, 27 + math.sin(a) * r]
+    d.polygon(s(*pts), fill=(255, 214, 64), outline=(170, 110, 10))
+    d.line(s(*(pts + pts[:2])), fill=(170, 110, 10), width=2 * SS)
+    d.ellipse(s(20, 16, 27, 22), fill=(255, 248, 200))
+    save(im, "star.png", 52, 52)
+
+
 def launcher():
     im, d = canvas(84, 30)
     d.rounded_rectangle(s(2, 2, 82, 30), radius=6 * SS, fill=(90, 96, 126), outline=(50, 54, 76), width=2 * SS)
@@ -125,5 +140,5 @@ def launcher():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for f in (ramp, pad, bumper, booster, fan, cannon, ball, launcher):
+    for f in (ramp, pad, bumper, booster, fan, cannon, ball, star, launcher):
         f()

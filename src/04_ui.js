@@ -61,6 +61,16 @@ A.UI = class {
   round(x, y, w, h, r, color, alpha, line, lineW) {
     this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);
   }
+  // A five-pointed star icon (the font has no star character).
+  star(cx, cy, r, color) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const rr = i % 2 ? r * 0.45 : r;
+      pts.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    this.paint.poly(pts, color || A.Theme.accent);
+  }
   // A label. y is its vertical middle; align is left / center / right around x. maxW shrinks the size to fit.
   text(str, x, y, size, color, align, maxW, opts) {
     opts = opts || {};

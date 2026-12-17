@@ -27,6 +27,10 @@ A.Save = {
       aim: 0, // launcher angle index (Launcher.Angles)
       trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)
       bonusCol: null, // the column of the gold bonus pad on the ground (moves after every run)
+      starPos: [], // this run's stars: grid cells {c, r} (new ones after every run)
+      starTotal: 0, // stars collected (from runs and missions): the currency for ball skins later
+      missions: [], // active missions (06_missions.js)
+      missionLevel: 0, // missions finished: targets and rewards grow with it
     };
   },
   load() {
@@ -46,16 +50,21 @@ A.Save = {
   // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.
   upgrade(p) {
     const f = this.fresh();
-    const out = p && typeof p === 'object' ? Object.assign(f, p) : f;
-    if (!p || typeof p !== 'object') {
-      out.bonusCol = A.Eco.rollBonus(null);
-      return out;
+    const old = p && typeof p === 'object';
+    const out = old ? Object.assign(f, p) : f;
+    if (old) {
+      out.own = Object.assign(this.fresh().own, p.own || {});
+      out.lv = Object.assign(this.fresh().lv, p.lv || {});
+      out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
+      out.v = A.SAVE_VERSION;
     }
-    out.own = Object.assign(this.fresh().own, p.own || {});
-    out.lv = Object.assign(this.fresh().lv, p.lv || {});
-    out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
-    out.v = A.SAVE_VERSION;
-    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < A.data.balance.Cols)) out.bonusCol = A.Eco.rollBonus(null);
+    // Things rolled between runs: a new save, or one from before they existed, gets them now.
+    const B = A.data.balance;
+    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < B.Cols)) out.bonusCol = A.Eco.rollBonus(null);
+    if (!Array.isArray(out.starPos)) out.starPos = [];
+    out.starPos = out.starPos.filter((s) => s && s.c >= 0 && s.c < B.Cols && s.r >= 0 && s.r < out.rows);
+    if (!out.starPos.length) out.starPos = A.Eco.rollStars(out);
+    A.Missions.fill(out);
     return out;
   },
   write() {
@@ -68,8 +77,7 @@ A.Save = {
     }
   },
   reset() {
-    this.profile = this.fresh();
-    this.profile.bonusCol = A.Eco.rollBonus(null);
+    this.profile = this.upgrade(null);
     this.write();
   },
 };
@@ -139,6 +147,20 @@ A.Eco = {
     if (c === current) c = (c + 1 + Math.floor(Math.random() * (cols - 1))) % cols;
     return c;
   },
+  // New star cells for the next run: StarCount different squares in the floors you own.
+  rollStars(P) {
+    const B = A.data.balance;
+    const cells = [];
+    for (let r = 0; r < P.rows; r++) for (let c = 0; c < B.Cols; c++) cells.push({ c, r });
+    const out = [];
+    for (let i = 0; i < B.StarCount && cells.length; i++) out.push(cells.splice(Math.floor(Math.random() * cells.length), 1)[0]);
+    return out;
+  },
+  // Star cells -> world positions (the physics and the view use these).
+  starWorld(P) {
+    const B = A.data.balance;
+    return (P.starPos || []).map((s) => ({ x: s.c * B.Cell + B.Cell / 2, y: B.Base + s.r * B.Cell + B.Cell / 2 }));
+  },
   // The values the physics needs for one run (02_sim.js reads only these).
   runValues() {
     const v = {};
@@ -153,11 +175,14 @@ A.Eco = {
     const heightPay = Math.round(r.height * this.value('pay'));
     const record = P.runs > 0 && r.height > P.best + 0.05;
     const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;
-    const base = heightPay + r.chainPay + recordPay;
+    const starPay = (r.stars || 0) * B.StarPay;
+    const base = heightPay + r.chainPay + recordPay + starPay;
     const total = r.bonus ? Math.round(base * B.BonusPadMultiplier) : base;
     const bonusPay = total - base;
     P.money += total;
     P.bonusCol = this.rollBonus(P.bonusCol);
+    P.starTotal = (P.starTotal || 0) + (r.stars || 0);
+    P.starPos = this.rollStars(P);
     P.best = Math.max(P.best, r.height);
     P.bestChain = Math.max(P.bestChain, r.bestChain);
     P.runs++;
@@ -165,7 +190,8 @@ A.Eco = {
     const step = Math.max(1, Math.ceil(t.length / 2 / 700)) * 2;
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
+    const missions = A.Missions.onRun(P, r); // pays its own rewards (not doubled by the bonus pad)
     A.Save.write();
-    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, total };
   },
 };

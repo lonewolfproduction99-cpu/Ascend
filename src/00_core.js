@@ -15,6 +15,7 @@ A.loadData = function (runtimeScene) {
     upgrades: read('Upgrades', []),
     sky: read('Sky', []),
     hints: read('Hints', {}),
+    missions: read('Missions', {}),
   });
   return A.data;
 };

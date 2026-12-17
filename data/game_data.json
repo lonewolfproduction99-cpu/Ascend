@@ -18,6 +18,9 @@
   "MaxRunTime": 60,
   "RecordBonus": 0.25,
   "BonusPadMultiplier": 2,
+  "StarCount": 3,
+  "StarPay": 10,
+  "StarRadius": 14,
   "StartMoney": 0,
   "StartRows": 6,
   "MaxRows": 80,
@@ -226,6 +229,86 @@
   "First": "Pick a piece below, then tap a square to place it.",
   "Placed": "Tap a piece to turn it. Tap the launcher to aim. Then Launch.",
   "Trail": "The dotted line is your last run. Put pads where the ball falls.",
-  "Bonus": "Land on the gold pad to double the run’s pay. It moves after every run."
+  "Bonus": "Land on the gold pad to double the run’s pay. It moves after every run.",
+  "Stars": "Fly through the stars for cash and stars. They move after every run."
+ },
+ "Missions": {
+  "Active": 3,
+  "SwapBase": 10,
+  "SwapPerLevel": 4,
+  "Types": [
+   {
+    "Type": "height",
+    "Text": "Reach {n} m in one run",
+    "Base": 7,
+    "PerLevel": 2,
+    "Max": 300,
+    "Money": 40,
+    "MoneyPerLevel": 12,
+    "Stars": 1
+   },
+   {
+    "Type": "chain",
+    "Text": "Make a chain of x{n}",
+    "Base": 2,
+    "PerLevel": 0.4,
+    "Max": 10,
+    "Money": 45,
+    "MoneyPerLevel": 12,
+    "Stars": 1
+   },
+   {
+    "Type": "stars",
+    "Text": "Collect {n} stars in one run",
+    "Base": 1,
+    "PerLevel": 0.3,
+    "Max": 3,
+    "Money": 35,
+    "MoneyPerLevel": 10,
+    "Stars": 1
+   },
+   {
+    "Type": "bonus",
+    "Text": "Land on the gold bonus pad",
+    "Base": 1,
+    "PerLevel": 0,
+    "Max": 1,
+    "Money": 40,
+    "MoneyPerLevel": 12,
+    "Stars": 1
+   },
+   {
+    "Type": "fired",
+    "Text": "Fire {n} pieces in one run",
+    "Base": 2,
+    "PerLevel": 0.5,
+    "Max": 30,
+    "Money": 35,
+    "MoneyPerLevel": 10,
+    "Stars": 1
+   },
+   {
+    "Type": "total",
+    "Text": "Climb {n} m in total",
+    "Base": 30,
+    "PerLevel": 15,
+    "Max": 3000,
+    "Money": 50,
+    "MoneyPerLevel": 14,
+    "Stars": 2
+   },
+   {
+    "Type": "few",
+    "Text": "Reach {n} m with {k} pieces or fewer",
+    "Base": 6,
+    "PerLevel": 1.5,
+    "Max": 200,
+    "K": 2,
+    "KPerLevel": 0.34,
+    "Money": 50,
+    "MoneyPerLevel": 14,
+    "Stars": 2
+   }
+  ]
  }
 }

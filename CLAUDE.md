@@ -18,6 +18,15 @@ Ascend is a portrait mobile game made with GDevelop 5. You build a contraption o
   - Slow or stalled in mid-air never ends a run; the owner asked for this.
   - `MaxRunTime` (60 s) is only a safety net.
   - `tools/sim/run.js` checks 1500 random tracks for this.
+- **Stars:** `Balance.StarCount` stars float in random owned cells (`profile.starPos`), new ones after every run.
+  - They are visible while building, and the ball collects one by passing within `StarRadius`.
+  - Each pays `StarPay` (included in what the bonus pad doubles) and adds to `profile.starTotal`, the currency meant for ball skins.
+  - `A.Sim` takes them as world positions (`A.Eco.starWorld`). They never change the flight.
+- **Missions (Goals button):** `src/06_missions.js` keeps `Missions.Active` goals.
+  - Each goal is made from `Missions.Types`: height, chain, stars, bonus, fired, total (adds up over runs), and few (height with ≤ k pieces).
+  - Targets and rewards grow with `profile.missionLevel`.
+  - A finished goal pays money plus stars (not doubled by the bonus pad) and is replaced by another type. Players can swap a goal for `SwapBase + SwapPerLevel × level`.
+  - The font has no ★ or →: draw stars with `ui.star()` and write "stars" in text.
 - **Tests:** `smoke` scenario plus `tools/sim/run.js` checks.
 
 ## Architecture

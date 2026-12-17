@@ -35,8 +35,9 @@ A.pieceGeo = function (D, p) {
 
 A.Sim = class {
   // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues());
-  // bonusCol: the column of the gold bonus pad on the ground (null for none).
-  constructor(D, pieces, aim, values, bonusCol) {
+  // bonusCol: the column of the gold bonus pad on the ground (null for none);
+  // stars: [{x, y}] world positions of the stars to collect (they never change the flight).
+  constructor(D, pieces, aim, values, bonusCol, stars) {
     this.D = D;
     this.B = D.balance;
     this.v = values;
@@ -46,6 +47,9 @@ A.Sim = class {
     this.R = B.BallRadius;
     this.bonusCol = bonusCol === undefined ? null : bonusCol;
     this.landX = null; // where the ball hit the ground
+    this.stars = (stars || []).map((s) => ({ x: s.x, y: s.y, got: false }));
+    this.starsGot = 0;
+    this.pieceCount = pieces.length;
     this.dt = 1 / B.StepsPerSecond;
     this.x = L.X;
     this.y = L.Y + this.R + 4;
@@ -258,6 +262,13 @@ A.Sim = class {
   }
   track() {
     const B = this.B;
+    for (const s of this.stars) {
+      if (!s.got && Math.hypot(this.x - s.x, this.y - s.y) < this.R + B.StarRadius) {
+        s.got = true;
+        this.starsGot++;
+        this.events.push({ t: this.t, x: s.x, y: s.y + 20, chain: 0, text: '+$' + B.StarPay, type: 'star' });
+      }
+    }
     if (this.y > this.maxY) this.maxY = this.y;
     this.trailT += this.dt;
     if (this.trailT >= 1 / 30) {
@@ -276,7 +287,7 @@ A.Sim = class {
     if (this.done) return;
     this.done = true;
     this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t,
-      landX: this.landX, bonus: this.onBonus() };
+      landX: this.landX, bonus: this.onBonus(), stars: this.starsGot, pieces: this.pieceCount };
   }
   // Advances by real time (seconds); returns the number of steps taken.
   advance(seconds) {

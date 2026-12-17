@@ -111,7 +111,10 @@ A.Game = class {
     const [kind, arg] = tag.split(':');
     if (kind === 'sel') this.sel = arg;
     else if (kind === 'launch') this.startRun();
-    else if (kind === 'shop') {
+    else if (kind === 'goals') this.mode = 'goals';
+    else if (kind === 'swap') {
+      if (!A.Missions.swap(this.P, Number(arg))) this.say('Swapping a goal costs ' + A.util.money(A.Missions.swapPrice(this.P)));
+    } else if (kind === 'shop') {
       this.mode = 'shop';
       this.resetArm = false;
     } else if (kind === 'close' || kind === 'back') {
@@ -147,7 +150,7 @@ A.Game = class {
 
   // ---------------------------------------------------------------- run
   startRun() {
-    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol);
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol, A.Eco.starWorld(this.P));
     this.buildCam = this.cam;
     this.pay = null;
     this.doneFor = 0;
@@ -175,30 +178,39 @@ A.Game = class {
     const ui = this.ui;
     const T = A.Theme;
     const W = ui.W;
-    const H = ui.H;
     const P = this.P;
     const top = A.Layout.TOP;
-    // top bar
+    // top bar: title on the left, pills (stars, money, best) from the right
     ui.rect(0, 0, W, top, T.panelDark, 235);
-    ui.text('Ascend', 24, 44, 46, T.ink, 'left', W * 0.4);
-    ui.text('Prototype · placeholder art', 26, 88, 20, T.muted, 'left', W * 0.42);
-    const best = 'Best ' + P.best.toFixed(1) + ' m';
-    const money = A.util.money(P.money);
-    const pw = (s) => Math.max(120, s.length * 17 + 36);
-    const bw = pw(best);
-    const mw = pw(money);
-    ui.round(W - 16 - bw, 30, bw, 56, 28, T.panel);
-    ui.text(best, W - 16 - bw / 2, 58, 26, T.ink, 'center', bw - 20);
-    ui.round(W - 28 - bw - mw, 30, mw, 56, 28, T.panel);
-    ui.text(money, W - 28 - bw - mw / 2, 58, 28, T.accent, 'center', mw - 20);
+    const pill = (text, color, right, icon) => {
+      const w = Math.max(icon ? 96 : 110, text.length * 16 + (icon ? 66 : 36));
+      ui.round(right - w, 30, w, 56, 28, T.panel);
+      if (icon) {
+        ui.star(right - w + 30, 58, 15);
+        ui.text(text, right - w + 52, 58, 27, color, 'left');
+      } else ui.text(text, right - w / 2, 58, 26, color, 'center', w - 20);
+      return right - w - 10;
+    };
+    let right = W - 14;
+    right = pill('Best ' + P.best.toFixed(1) + ' m', T.ink, right);
+    right = pill(A.util.money(P.money), T.accent, right);
+    right = pill(String(P.starTotal || 0), T.ink, right, true);
+    ui.text('Ascend', 20, 44, 44, T.ink, 'left', Math.max(60, right - 24));
+    ui.text('Prototype · placeholder art', 22, 88, 19, T.muted, 'left', Math.max(60, right - 24));
     // run read-out
     if (this.mode === 'run' && this.sim) {
       ui.text(this.sim.height().toFixed(1) + ' m', W / 2, top + 64, 64, T.ink, 'center', 0, { outline: true });
       if (this.sim.chainActive()) ui.text('Chain x' + this.sim.chain, W / 2, top + 124, 34, T.accent, 'center', 0, { outline: true });
+      if (this.sim.stars.length) {
+        const got = this.sim.starsGot;
+        ui.star(W - 92, top + 42, 18, got ? T.accent : '200;200;215');
+        ui.text(got + ' / ' + this.sim.stars.length, W - 66, top + 42, 30, T.ink, 'left', 0, { outline: true });
+      }
     }
     this.drawTray();
     if (this.mode === 'result') this.drawResult();
     if (this.mode === 'shop') this.drawShop();
+    if (this.mode === 'goals') this.drawGoals();
   }
   hint() {
     if (this.msg && Date.now() < this.msg.until) return this.msg.text;
@@ -207,7 +219,8 @@ A.Game = class {
     if (this.mode !== 'build') return '';
     if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
     if (P.runs < 3) return Hn.Trail || '';
-    if (P.runs < 6) return Hn.Bonus || '';
+    if (P.runs < 5) return Hn.Stars || '';
+    if (P.runs < 7) return Hn.Bonus || '';
     return '';
   }
   drawTray() {
@@ -248,47 +261,103 @@ A.Game = class {
       if (it.count !== undefined) ui.text(String(it.count), x + bw - 12, y + 22, 24, it.count > 0 ? T.accent : '255;120;120', 'right');
     });
     const ay = y0 + 14 + 2 * (bh + gap) + 8;
-    const sw = (W - pad * 3) * 0.34;
-    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 34 });
-    ui.button('launch', pad * 2 + sw, ay, W - pad * 3 - sw, 100, 'Launch', { color: T.go, size: 40 });
+    const sw = (W - pad * 4) * 0.27;
+    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 32 });
+    ui.button('goals', pad * 2 + sw, ay, sw, 100, 'Goals', { size: 32 });
+    ui.button('launch', pad * 3 + sw * 2, ay, W - pad * 4 - sw * 2, 100, 'Launch', { color: T.go, size: 40 });
   }
   drawResult() {
     const ui = this.ui;
     const T = A.Theme;
+    const B = A.data.balance;
     const W = ui.W;
     const H = ui.H;
     const r = this.sim.result;
     const pay = this.pay;
     ui.sheet();
     ui.rect(0, 0, W, H, '11;14;32', 170);
-    const h = 950;
+    const rows = [
+      { name: 'Height pay', sub: r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), v: pay.heightPay },
+      { name: 'Chain bonus', sub: r.fired + ' pieces fired · longest chain x' + r.bestChain, v: r.chainPay },
+    ];
+    if (pay.stars) rows.push({ name: 'Stars', sub: pay.stars + ' collected × $' + B.StarPay, v: pay.starPay, star: pay.stars });
+    if (pay.recordPay) rows.push({ name: 'Record bonus', sub: Math.round(B.RecordBonus * 100) + '% of height pay', v: pay.recordPay });
+    if (pay.bonusPay) rows.push({ name: 'Bonus pad', sub: 'Landed on the gold pad: pay x' + B.BonusPadMultiplier, v: pay.bonusPay });
+    for (const m of pay.missions || []) rows.push({ name: 'Goal done!', sub: m.text, v: m.money, star: m.stars, goal: true });
+    const grand = pay.total + (pay.missions || []).reduce((a, m) => a + m.money, 0);
+    // The sheet grows with its rows, up to just under the top bar; rows shrink if they must.
+    const head = 216;
+    const foot = 96 + 150;
+    const maxH = H - A.Layout.TOP - 16;
+    const rowH = Math.max(64, Math.min(84, (maxH - head - foot) / rows.length));
+    const h = Math.min(maxH, head + rows.length * rowH + foot);
     const y0 = H - h;
     ui.round(0, y0, W, h + 40, 36, T.panel);
     const x = 32;
-    ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
-    ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
+    ui.text(r.reason, x, y0 + 46, 28, T.muted, 'left');
+    ui.text(r.height.toFixed(1) + ' m', x, y0 + 112, 92, T.accent, 'left');
     const notes = [];
     if (pay.record) notes.push('New best height!');
     if (pay.bonus) notes.push('Landed on the bonus pad!');
-    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 190, 30, T.accent, 'left', W - 2 * x);
-    const rows = [
-      ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
-      ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
-    ];
-    if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
-    if (pay.bonusPay) rows.push(['Bonus pad', 'Landed on the gold pad: pay x' + A.data.balance.BonusPadMultiplier, pay.bonusPay]);
-    let y = y0 + 236;
-    for (const [name, sub, v] of rows) {
+    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 180, 28, T.accent, 'left', W - 2 * x);
+    let y = y0 + head;
+    for (const row of rows) {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
-      ui.text(name, x, y + 34, 30, T.ink, 'left');
-      ui.text(sub, x, y + 70, 22, T.muted, 'left', W - 2 * x - 120);
-      ui.text(A.util.money(v), W - x, y + 48, 32, T.accent, 'right');
-      y += 104;
+      ui.text(row.name, x, y + rowH * 0.36, 28, row.goal ? T.accent : T.ink, 'left');
+      ui.text(row.sub, x, y + rowH * 0.74, 21, T.muted, 'left', W - 2 * x - 190);
+      ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
+      if (row.star) {
+        ui.star(W - x - 52, y + rowH * 0.74, 12);
+        ui.text('+' + row.star, W - x, y + rowH * 0.74, 22, T.ink, 'right');
+      }
+      y += rowH;
     }
     ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
-    ui.text('Total', x, y + 44, 34, T.ink, 'left');
-    ui.text(A.util.money(pay.total), W - x, y + 44, 44, T.accent, 'right');
+    ui.text('Total', x, y + 46, 34, T.ink, 'left');
+    ui.text(A.util.money(grand), W - x, y + 46, 44, T.accent, 'right');
     ui.button('back', x, H - 140, W - 2 * x, 104, 'Back to building', { color: T.go, size: 36 });
+  }
+  drawGoals() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const P = this.P;
+    const M = A.Missions;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const cardH = 190;
+    const h = 200 + P.missions.length * (cardH + 16) + 40;
+    const y0 = H - h;
+    ui.round(0, y0, W, h + 40, 36, T.panel);
+    const x = 32;
+    ui.text('Goals', x, y0 + 52, 52, T.ink, 'left');
+    ui.text('Finish them in any run for rewards.', x, y0 + 104, 24, T.muted, 'left', W - 2 * x - 170);
+    ui.button('close', W - x - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
+    const price = M.swapPrice(P);
+    let y = y0 + 150;
+    P.missions.forEach((m, i) => {
+      ui.round(x, y, W - 2 * x, cardH, 24, T.panelDark);
+      ui.text(M.text(m), x + 24, y + 44, 32, T.ink, 'left', W - 2 * x - 48);
+      const prog = M.progressText(m);
+      if (prog) {
+        const bw = W - 2 * x - 48;
+        const f = Math.min(1, (m.progress || 0) / m.n);
+        ui.round(x + 24, y + 78, bw, 18, 9, '255;255;255', 30);
+        if (f > 0) ui.round(x + 24, y + 78, Math.max(18, bw * f), 18, 9, T.accent);
+        ui.text(prog, x + 24, y + 112, 22, T.muted, 'left');
+      }
+      const ry = prog ? y + 158 : y + 146;
+      ui.text('Reward', x + 24, ry, 22, T.muted, 'left');
+      ui.text(A.util.money(m.money), x + 112, ry, 30, T.accent, 'left');
+      const mw = A.util.money(m.money).length * 17 + 130;
+      if (m.stars) {
+        ui.star(x + mw, ry, 14);
+        ui.text('+' + m.stars, x + mw + 20, ry, 26, T.ink, 'left');
+      }
+      ui.button('swap:' + i, W - x - 24 - 170, y + 116, 170, 60, 'Swap ' + A.util.money(price), { size: 24, disabled: P.money < price });
+      y += cardH + 16;
+    });
   }
   shopRows() {
     const D = A.data;
@@ -372,6 +441,10 @@ A.Game = class {
       lv: { ...P.lv },
       aim: P.aim,
       bonusCol: P.bonusCol,
+      starPos: P.starPos.map((c) => ({ ...c })),
+      starTotal: P.starTotal,
+      missions: P.missions.map((m) => ({ ...m })),
+      missionLevel: P.missionLevel,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,

@@ -124,6 +124,7 @@ def build_objects():
         painter_object("UiPaint"),
         sprite_object("Piece", [(n, img, org, None) for n, img, org in PIECE_ART]),
         sprite_object("Ball", [("", "ball.png", (20, 20), None)]),
+        sprite_object("Star", [("", "star.png", (26, 26), None)]),
         sprite_object("Launcher", [("base", "launcher_base.png", (42, 30), None),
                                    ("barrel", "launcher_barrel.png", (15, 46), (15, 46))]),
         text_object("UiText", "Fredoka-SemiBold.ttf"),

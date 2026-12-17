@@ -11,13 +11,15 @@ gdjs.GameCode.GDPieceObjects1= [];
 gdjs.GameCode.GDPieceObjects2= [];
 gdjs.GameCode.GDBallObjects1= [];
 gdjs.GameCode.GDBallObjects2= [];
+gdjs.GameCode.GDStarObjects1= [];
+gdjs.GameCode.GDStarObjects2= [];
 gdjs.GameCode.GDLauncherObjects1= [];
 gdjs.GameCode.GDLauncherObjects2= [];
 gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x91a470 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bbf88 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -36,6 +38,7 @@ A.loadData = function (runtimeScene) {
     upgrades: read('Upgrades', []),
     sky: read('Sky', []),
     hints: read('Hints', {}),
+    missions: read('Missions', {}),
   });
   return A.data;
 };
@@ -156,7 +159,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x91a620 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bc138 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -187,6 +190,10 @@ A.Save = {
       aim: 0, // launcher angle index (Launcher.Angles)
       trail: [], // the last run's path, x,y pairs in world units (drawn dotted while building)
       bonusCol: null, // the column of the gold bonus pad on the ground (moves after every run)
+      starPos: [], // this run's stars: grid cells {c, r} (new ones after every run)
+      starTotal: 0, // stars collected (from runs and missions): the currency for ball skins later
+      missions: [], // active missions (06_missions.js)
+      missionLevel: 0, // missions finished: targets and rewards grow with it
     };
   },
   load() {
@@ -206,16 +213,21 @@ A.Save = {
   // Fills in anything an older save lacks (new pieces, upgrades), so saves keep loading as the game grows.
   upgrade(p) {
     const f = this.fresh();
-    const out = p && typeof p === 'object' ? Object.assign(f, p) : f;
-    if (!p || typeof p !== 'object') {
-      out.bonusCol = A.Eco.rollBonus(null);
-      return out;
+    const old = p && typeof p === 'object';
+    const out = old ? Object.assign(f, p) : f;
+    if (old) {
+      out.own = Object.assign(this.fresh().own, p.own || {});
+      out.lv = Object.assign(this.fresh().lv, p.lv || {});
+      out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
+      out.v = A.SAVE_VERSION;
     }
-    out.own = Object.assign(this.fresh().own, p.own || {});
-    out.lv = Object.assign(this.fresh().lv, p.lv || {});
-    out.pieces = (Array.isArray(p.pieces) ? p.pieces : []).filter((x) => x && A.data.piece[x.t]);
-    out.v = A.SAVE_VERSION;
-    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < A.data.balance.Cols)) out.bonusCol = A.Eco.rollBonus(null);
+    // Things rolled between runs: a new save, or one from before they existed, gets them now.
+    const B = A.data.balance;
+    if (!(Number.isInteger(out.bonusCol) && out.bonusCol >= 0 && out.bonusCol < B.Cols)) out.bonusCol = A.Eco.rollBonus(null);
+    if (!Array.isArray(out.starPos)) out.starPos = [];
+    out.starPos = out.starPos.filter((s) => s && s.c >= 0 && s.c < B.Cols && s.r >= 0 && s.r < out.rows);
+    if (!out.starPos.length) out.starPos = A.Eco.rollStars(out);
+    A.Missions.fill(out);
     return out;
   },
   write() {
@@ -228,8 +240,7 @@ A.Save = {
     }
   },
   reset() {
-    this.profile = this.fresh();
-    this.profile.bonusCol = A.Eco.rollBonus(null);
+    this.profile = this.upgrade(null);
     this.write();
   },
 };
@@ -299,6 +310,20 @@ A.Eco = {
     if (c === current) c = (c + 1 + Math.floor(Math.random() * (cols - 1))) % cols;
     return c;
   },
+  // New star cells for the next run: StarCount different squares in the floors you own.
+  rollStars(P) {
+    const B = A.data.balance;
+    const cells = [];
+    for (let r = 0; r < P.rows; r++) for (let c = 0; c < B.Cols; c++) cells.push({ c, r });
+    const out = [];
+    for (let i = 0; i < B.StarCount && cells.length; i++) out.push(cells.splice(Math.floor(Math.random() * cells.length), 1)[0]);
+    return out;
+  },
+  // Star cells -> world positions (the physics and the view use these).
+  starWorld(P) {
+    const B = A.data.balance;
+    return (P.starPos || []).map((s) => ({ x: s.c * B.Cell + B.Cell / 2, y: B.Base + s.r * B.Cell + B.Cell / 2 }));
+  },
   // The values the physics needs for one run (02_sim.js reads only these).
   runValues() {
     const v = {};
@@ -313,11 +338,14 @@ A.Eco = {
     const heightPay = Math.round(r.height * this.value('pay'));
     const record = P.runs > 0 && r.height > P.best + 0.05;
     const recordPay = record ? Math.round(heightPay * B.RecordBonus) : 0;
-    const base = heightPay + r.chainPay + recordPay;
+    const starPay = (r.stars || 0) * B.StarPay;
+    const base = heightPay + r.chainPay + recordPay + starPay;
     const total = r.bonus ? Math.round(base * B.BonusPadMultiplier) : base;
     const bonusPay = total - base;
     P.money += total;
     P.bonusCol = this.rollBonus(P.bonusCol);
+    P.starTotal = (P.starTotal || 0) + (r.stars || 0);
+    P.starPos = this.rollStars(P);
     P.best = Math.max(P.best, r.height);
     P.bestChain = Math.max(P.bestChain, r.bestChain);
     P.runs++;
@@ -325,13 +353,14 @@ A.Eco = {
     const step = Math.max(1, Math.ceil(t.length / 2 / 700)) * 2;
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
+    const missions = A.Missions.onRun(P, r); // pays its own rewards (not doubled by the bonus pad)
     A.Save.write();
-    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, total };
   },
 };
 
 };
-gdjs.GameCode.userFunc0x91a880 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bc398 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -370,8 +399,9 @@ A.pieceGeo = function (D, p) {
 
 A.Sim = class {
   // pieces: the track; aim: index into Launcher.Angles; values: upgrade values by id (A.Eco.runValues());
-  // bonusCol: the column of the gold bonus pad on the ground (null for none).
-  constructor(D, pieces, aim, values, bonusCol) {
+  // bonusCol: the column of the gold bonus pad on the ground (null for none);
+  // stars: [{x, y}] world positions of the stars to collect (they never change the flight).
+  constructor(D, pieces, aim, values, bonusCol, stars) {
     this.D = D;
     this.B = D.balance;
     this.v = values;
@@ -381,6 +411,9 @@ A.Sim = class {
     this.R = B.BallRadius;
     this.bonusCol = bonusCol === undefined ? null : bonusCol;
     this.landX = null; // where the ball hit the ground
+    this.stars = (stars || []).map((s) => ({ x: s.x, y: s.y, got: false }));
+    this.starsGot = 0;
+    this.pieceCount = pieces.length;
     this.dt = 1 / B.StepsPerSecond;
     this.x = L.X;
     this.y = L.Y + this.R + 4;
@@ -593,6 +626,13 @@ A.Sim = class {
   }
   track() {
     const B = this.B;
+    for (const s of this.stars) {
+      if (!s.got && Math.hypot(this.x - s.x, this.y - s.y) < this.R + B.StarRadius) {
+        s.got = true;
+        this.starsGot++;
+        this.events.push({ t: this.t, x: s.x, y: s.y + 20, chain: 0, text: '+$' + B.StarPay, type: 'star' });
+      }
+    }
     if (this.y > this.maxY) this.maxY = this.y;
     this.trailT += this.dt;
     if (this.trailT >= 1 / 30) {
@@ -611,7 +651,7 @@ A.Sim = class {
     if (this.done) return;
     this.done = true;
     this.result = { reason, height: this.height(this.maxY), chainPay: this.chainPay, fired: this.fired, bestChain: this.bestChain, time: this.t,
-      landX: this.landX, bonus: this.onBonus() };
+      landX: this.landX, bonus: this.onBonus(), stars: this.starsGot, pieces: this.pieceCount };
   }
   // Advances by real time (seconds); returns the number of steps taken.
   advance(seconds) {
@@ -634,7 +674,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x917a08 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x91eb50 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -713,6 +753,8 @@ A.View = class {
     this.sky = new A.Paint(A.create(scene, 'SkyPaint', 'Sky', 0));
     this.world = new A.Paint(A.create(scene, 'WorldPaint', '', 1));
     this.pieceSprites = [];
+    this.starSprites = [];
+    this.spin = 0;
     this.ball = A.create(scene, 'Ball', '', 40);
     this.launcherBase = A.create(scene, 'Launcher', '', 30);
     this.launcherBase.setAnimationName('base');
@@ -874,6 +916,7 @@ A.View = class {
     }
     // ---- sprites
     this.syncPieces(sim);
+    this.syncStars(sim);
     const L = A.data.launcher;
     this.launcherBase.setPosition(X(L.X), Y(0));
     this.launcherBarrel.setPosition(X(L.X), Y(L.Y));
@@ -906,6 +949,21 @@ A.View = class {
       o.setOpacity(spent ? 170 : 255);
     }
     for (let i = geos.length; i < this.pieceSprites.length; i++) this.pieceSprites[i].hide(true);
+  }
+  // Stars: this run's (collected ones hidden) or, while building, the next run's. The slow spin is only a look.
+  syncStars(sim) {
+    const K = this.K;
+    const list = sim ? sim.stars : A.Eco.starWorld(A.Save.profile);
+    this.spin = (this.spin + 1.2) % 360;
+    for (let i = 0; i < list.length; i++) {
+      let o = this.starSprites[i];
+      if (!o) o = this.starSprites[i] = A.create(this.scene, 'Star', '', 25);
+      const s = list[i];
+      o.hide(!!s.got);
+      o.setPosition(s.x * K, -s.y * K);
+      o.setAngle(Math.sin(A.util.rad(this.spin)) * 14);
+    }
+    for (let i = list.length; i < this.starSprites.length; i++) this.starSprites[i].hide(true);
   }
   // Labels on the world (drawn by the UI so they stay sharp): height marks, best, the floor for sale, pop-ups.
   labels(ui) {
@@ -952,7 +1010,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x917be0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93ccc8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1016,6 +1074,16 @@ A.UI = class {
   }
   round(x, y, w, h, r, color, alpha, line, lineW) {
     this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);
+  }
+  // A five-pointed star icon (the font has no star character).
+  star(cx, cy, r, color) {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const rr = i % 2 ? r * 0.45 : r;
+      pts.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+    this.paint.poly(pts, color || A.Theme.accent);
   }
   // A label. y is its vertical middle; align is left / center / right around x. maxW shrinks the size to fit.
   text(str, x, y, size, color, align, maxW, opts) {
@@ -1090,7 +1158,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x917db8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93cea0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1205,7 +1273,10 @@ A.Game = class {
     const [kind, arg] = tag.split(':');
     if (kind === 'sel') this.sel = arg;
     else if (kind === 'launch') this.startRun();
-    else if (kind === 'shop') {
+    else if (kind === 'goals') this.mode = 'goals';
+    else if (kind === 'swap') {
+      if (!A.Missions.swap(this.P, Number(arg))) this.say('Swapping a goal costs ' + A.util.money(A.Missions.swapPrice(this.P)));
+    } else if (kind === 'shop') {
       this.mode = 'shop';
       this.resetArm = false;
     } else if (kind === 'close' || kind === 'back') {
@@ -1241,7 +1312,7 @@ A.Game = class {
 
   // ---------------------------------------------------------------- run
   startRun() {
-    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol);
+    this.sim = new A.Sim(A.data, this.P.pieces, this.P.aim, A.Eco.runValues(), this.P.bonusCol, A.Eco.starWorld(this.P));
     this.buildCam = this.cam;
     this.pay = null;
     this.doneFor = 0;
@@ -1269,30 +1340,39 @@ A.Game = class {
     const ui = this.ui;
     const T = A.Theme;
     const W = ui.W;
-    const H = ui.H;
     const P = this.P;
     const top = A.Layout.TOP;
-    // top bar
+    // top bar: title on the left, pills (stars, money, best) from the right
     ui.rect(0, 0, W, top, T.panelDark, 235);
-    ui.text('Ascend', 24, 44, 46, T.ink, 'left', W * 0.4);
-    ui.text('Prototype · placeholder art', 26, 88, 20, T.muted, 'left', W * 0.42);
-    const best = 'Best ' + P.best.toFixed(1) + ' m';
-    const money = A.util.money(P.money);
-    const pw = (s) => Math.max(120, s.length * 17 + 36);
-    const bw = pw(best);
-    const mw = pw(money);
-    ui.round(W - 16 - bw, 30, bw, 56, 28, T.panel);
-    ui.text(best, W - 16 - bw / 2, 58, 26, T.ink, 'center', bw - 20);
-    ui.round(W - 28 - bw - mw, 30, mw, 56, 28, T.panel);
-    ui.text(money, W - 28 - bw - mw / 2, 58, 28, T.accent, 'center', mw - 20);
+    const pill = (text, color, right, icon) => {
+      const w = Math.max(icon ? 96 : 110, text.length * 16 + (icon ? 66 : 36));
+      ui.round(right - w, 30, w, 56, 28, T.panel);
+      if (icon) {
+        ui.star(right - w + 30, 58, 15);
+        ui.text(text, right - w + 52, 58, 27, color, 'left');
+      } else ui.text(text, right - w / 2, 58, 26, color, 'center', w - 20);
+      return right - w - 10;
+    };
+    let right = W - 14;
+    right = pill('Best ' + P.best.toFixed(1) + ' m', T.ink, right);
+    right = pill(A.util.money(P.money), T.accent, right);
+    right = pill(String(P.starTotal || 0), T.ink, right, true);
+    ui.text('Ascend', 20, 44, 44, T.ink, 'left', Math.max(60, right - 24));
+    ui.text('Prototype · placeholder art', 22, 88, 19, T.muted, 'left', Math.max(60, right - 24));
     // run read-out
     if (this.mode === 'run' && this.sim) {
       ui.text(this.sim.height().toFixed(1) + ' m', W / 2, top + 64, 64, T.ink, 'center', 0, { outline: true });
       if (this.sim.chainActive()) ui.text('Chain x' + this.sim.chain, W / 2, top + 124, 34, T.accent, 'center', 0, { outline: true });
+      if (this.sim.stars.length) {
+        const got = this.sim.starsGot;
+        ui.star(W - 92, top + 42, 18, got ? T.accent : '200;200;215');
+        ui.text(got + ' / ' + this.sim.stars.length, W - 66, top + 42, 30, T.ink, 'left', 0, { outline: true });
+      }
     }
     this.drawTray();
     if (this.mode === 'result') this.drawResult();
     if (this.mode === 'shop') this.drawShop();
+    if (this.mode === 'goals') this.drawGoals();
   }
   hint() {
     if (this.msg && Date.now() < this.msg.until) return this.msg.text;
@@ -1301,7 +1381,8 @@ A.Game = class {
     if (this.mode !== 'build') return '';
     if (!P.runs) return P.pieces.length ? Hn.Placed || '' : Hn.First || '';
     if (P.runs < 3) return Hn.Trail || '';
-    if (P.runs < 6) return Hn.Bonus || '';
+    if (P.runs < 5) return Hn.Stars || '';
+    if (P.runs < 7) return Hn.Bonus || '';
     return '';
   }
   drawTray() {
@@ -1342,47 +1423,103 @@ A.Game = class {
       if (it.count !== undefined) ui.text(String(it.count), x + bw - 12, y + 22, 24, it.count > 0 ? T.accent : '255;120;120', 'right');
     });
     const ay = y0 + 14 + 2 * (bh + gap) + 8;
-    const sw = (W - pad * 3) * 0.34;
-    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 34 });
-    ui.button('launch', pad * 2 + sw, ay, W - pad * 3 - sw, 100, 'Launch', { color: T.go, size: 40 });
+    const sw = (W - pad * 4) * 0.27;
+    ui.button('shop', pad, ay, sw, 100, 'Shop', { size: 32 });
+    ui.button('goals', pad * 2 + sw, ay, sw, 100, 'Goals', { size: 32 });
+    ui.button('launch', pad * 3 + sw * 2, ay, W - pad * 4 - sw * 2, 100, 'Launch', { color: T.go, size: 40 });
   }
   drawResult() {
     const ui = this.ui;
     const T = A.Theme;
+    const B = A.data.balance;
     const W = ui.W;
     const H = ui.H;
     const r = this.sim.result;
     const pay = this.pay;
     ui.sheet();
     ui.rect(0, 0, W, H, '11;14;32', 170);
-    const h = 950;
+    const rows = [
+      { name: 'Height pay', sub: r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), v: pay.heightPay },
+      { name: 'Chain bonus', sub: r.fired + ' pieces fired · longest chain x' + r.bestChain, v: r.chainPay },
+    ];
+    if (pay.stars) rows.push({ name: 'Stars', sub: pay.stars + ' collected × $' + B.StarPay, v: pay.starPay, star: pay.stars });
+    if (pay.recordPay) rows.push({ name: 'Record bonus', sub: Math.round(B.RecordBonus * 100) + '% of height pay', v: pay.recordPay });
+    if (pay.bonusPay) rows.push({ name: 'Bonus pad', sub: 'Landed on the gold pad: pay x' + B.BonusPadMultiplier, v: pay.bonusPay });
+    for (const m of pay.missions || []) rows.push({ name: 'Goal done!', sub: m.text, v: m.money, star: m.stars, goal: true });
+    const grand = pay.total + (pay.missions || []).reduce((a, m) => a + m.money, 0);
+    // The sheet grows with its rows, up to just under the top bar; rows shrink if they must.
+    const head = 216;
+    const foot = 96 + 150;
+    const maxH = H - A.Layout.TOP - 16;
+    const rowH = Math.max(64, Math.min(84, (maxH - head - foot) / rows.length));
+    const h = Math.min(maxH, head + rows.length * rowH + foot);
     const y0 = H - h;
     ui.round(0, y0, W, h + 40, 36, T.panel);
     const x = 32;
-    ui.text(r.reason, x, y0 + 50, 28, T.muted, 'left');
-    ui.text(r.height.toFixed(1) + ' m', x, y0 + 120, 96, T.accent, 'left');
+    ui.text(r.reason, x, y0 + 46, 28, T.muted, 'left');
+    ui.text(r.height.toFixed(1) + ' m', x, y0 + 112, 92, T.accent, 'left');
     const notes = [];
     if (pay.record) notes.push('New best height!');
     if (pay.bonus) notes.push('Landed on the bonus pad!');
-    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 190, 30, T.accent, 'left', W - 2 * x);
-    const rows = [
-      ['Height pay', r.height.toFixed(1) + ' m × $' + A.Eco.value('pay').toFixed(1), pay.heightPay],
-      ['Chain bonus', r.fired + ' pieces fired · longest chain x' + r.bestChain, r.chainPay],
-    ];
-    if (pay.recordPay) rows.push(['Record bonus', Math.round(A.data.balance.RecordBonus * 100) + '% of height pay', pay.recordPay]);
-    if (pay.bonusPay) rows.push(['Bonus pad', 'Landed on the gold pad: pay x' + A.data.balance.BonusPadMultiplier, pay.bonusPay]);
-    let y = y0 + 236;
-    for (const [name, sub, v] of rows) {
+    if (notes.length) ui.text(notes.join('  ·  '), x, y0 + 180, 28, T.accent, 'left', W - 2 * x);
+    let y = y0 + head;
+    for (const row of rows) {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
-      ui.text(name, x, y + 34, 30, T.ink, 'left');
-      ui.text(sub, x, y + 70, 22, T.muted, 'left', W - 2 * x - 120);
-      ui.text(A.util.money(v), W - x, y + 48, 32, T.accent, 'right');
-      y += 104;
+      ui.text(row.name, x, y + rowH * 0.36, 28, row.goal ? T.accent : T.ink, 'left');
+      ui.text(row.sub, x, y + rowH * 0.74, 21, T.muted, 'left', W - 2 * x - 190);
+      ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
+      if (row.star) {
+        ui.star(W - x - 52, y + rowH * 0.74, 12);
+        ui.text('+' + row.star, W - x, y + rowH * 0.74, 22, T.ink, 'right');
+      }
+      y += rowH;
     }
     ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
-    ui.text('Total', x, y + 44, 34, T.ink, 'left');
-    ui.text(A.util.money(pay.total), W - x, y + 44, 44, T.accent, 'right');
+    ui.text('Total', x, y + 46, 34, T.ink, 'left');
+    ui.text(A.util.money(grand), W - x, y + 46, 44, T.accent, 'right');
     ui.button('back', x, H - 140, W - 2 * x, 104, 'Back to building', { color: T.go, size: 36 });
+  }
+  drawGoals() {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
+    const H = ui.H;
+    const P = this.P;
+    const M = A.Missions;
+    ui.sheet();
+    ui.rect(0, 0, W, H, '11;14;32', 170);
+    const cardH = 190;
+    const h = 200 + P.missions.length * (cardH + 16) + 40;
+    const y0 = H - h;
+    ui.round(0, y0, W, h + 40, 36, T.panel);
+    const x = 32;
+    ui.text('Goals', x, y0 + 52, 52, T.ink, 'left');
+    ui.text('Finish them in any run for rewards.', x, y0 + 104, 24, T.muted, 'left', W - 2 * x - 170);
+    ui.button('close', W - x - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
+    const price = M.swapPrice(P);
+    let y = y0 + 150;
+    P.missions.forEach((m, i) => {
+      ui.round(x, y, W - 2 * x, cardH, 24, T.panelDark);
+      ui.text(M.text(m), x + 24, y + 44, 32, T.ink, 'left', W - 2 * x - 48);
+      const prog = M.progressText(m);
+      if (prog) {
+        const bw = W - 2 * x - 48;
+        const f = Math.min(1, (m.progress || 0) / m.n);
+        ui.round(x + 24, y + 78, bw, 18, 9, '255;255;255', 30);
+        if (f > 0) ui.round(x + 24, y + 78, Math.max(18, bw * f), 18, 9, T.accent);
+        ui.text(prog, x + 24, y + 112, 22, T.muted, 'left');
+      }
+      const ry = prog ? y + 158 : y + 146;
+      ui.text('Reward', x + 24, ry, 22, T.muted, 'left');
+      ui.text(A.util.money(m.money), x + 112, ry, 30, T.accent, 'left');
+      const mw = A.util.money(m.money).length * 17 + 130;
+      if (m.stars) {
+        ui.star(x + mw, ry, 14);
+        ui.text('+' + m.stars, x + mw + 20, ry, 26, T.ink, 'left');
+      }
+      ui.button('swap:' + i, W - x - 24 - 170, y + 116, 170, 60, 'Swap ' + A.util.money(price), { size: 24, disabled: P.money < price });
+      y += cardH + 16;
+    });
   }
   shopRows() {
     const D = A.data;
@@ -1466,6 +1603,10 @@ A.Game = class {
       lv: { ...P.lv },
       aim: P.aim,
       bonusCol: P.bonusCol,
+      starPos: P.starPos.map((c) => ({ ...c })),
+      starTotal: P.starTotal,
+      missions: P.missions.map((m) => ({ ...m })),
+      missionLevel: P.missionLevel,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,
@@ -1475,7 +1616,127 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x8c6ed8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93d078 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: missions =====
+// Missions.Active goals at a time (data: Missions.Types). Each is checked when a run ends; a finished
+// mission pays its money and stars and is replaced by a new one of another type. Targets grow with the
+// number of missions finished (profile.missionLevel): value = Base + PerLevel x level, up to Max.
+// Types: height, chain, stars, bonus, fired (one run); total (adds up over runs); few (height with few pieces).
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Missions = {
+  get M() {
+    return A.data.missions || {};
+  },
+  types() {
+    return (this.M.Types || []).filter((t) => t && t.Type);
+  },
+  def(type) {
+    return this.types().find((t) => t.Type === type);
+  },
+  // A new mission of a type not already active (random between runs, like the stars and the bonus pad).
+  make(P, exclude) {
+    const level = P.missionLevel || 0;
+    const busy = new Set((P.missions || []).map((m) => m.type).concat(exclude || []));
+    let pool = this.types().filter((t) => !busy.has(t.Type));
+    if (!pool.length) pool = this.types();
+    if (!pool.length) return null;
+    const t = pool[Math.floor(Math.random() * pool.length)];
+    let max = t.Max || 9999;
+    if (t.Type === 'stars') max = Math.min(max, A.data.balance.StarCount);
+    const m = {
+      type: t.Type,
+      n: Math.max(1, Math.min(max, Math.round(t.Base + (t.PerLevel || 0) * level))),
+      money: Math.round((t.Money || 0) + (t.MoneyPerLevel || 0) * level),
+      stars: t.Stars || 0,
+      progress: 0,
+    };
+    if (t.Type === 'few') m.k = Math.max(1, Math.round((t.K || 2) + (t.KPerLevel || 0) * level));
+    return m;
+  },
+  // Tops the list up to Missions.Active (new saves, and saves from before missions).
+  fill(P) {
+    if (!Array.isArray(P.missions)) P.missions = [];
+    P.missions = P.missions.filter((m) => m && this.def(m.type));
+    const want = this.M.Active || 3;
+    while (P.missions.length < want) {
+      const m = this.make(P);
+      if (!m) break;
+      P.missions.push(m);
+    }
+  },
+  text(m) {
+    const t = this.def(m.type);
+    return (t ? t.Text : m.type).replace('{n}', m.n).replace('{k}', m.k);
+  },
+  // Progress shown under a mission: "34 / 60 m" for running totals, nothing for one-run goals.
+  progressText(m) {
+    return m.type === 'total' ? Math.floor(m.progress) + ' / ' + m.n + ' m' : '';
+  },
+  // Does this finished run complete the mission? (r: an A.Sim result)
+  met(m, r) {
+    switch (m.type) {
+      case 'height':
+        return r.height >= m.n;
+      case 'chain':
+        return r.bestChain >= m.n;
+      case 'stars':
+        return r.stars >= m.n;
+      case 'bonus':
+        return !!r.bonus;
+      case 'fired':
+        return r.fired >= m.n;
+      case 'total':
+        m.progress = (m.progress || 0) + r.height;
+        return m.progress >= m.n;
+      case 'few':
+        return r.height >= m.n && r.pieces <= m.k;
+      default:
+        return false;
+    }
+  },
+  // After a run: pays and replaces finished missions. Returns them (for the results sheet).
+  onRun(P, r) {
+    const done = [];
+    const finishedTypes = [];
+    const slots = [];
+    P.missions.forEach((m, i) => {
+      if (!this.met(m, r)) return;
+      done.push({ text: this.text(m), money: m.money, stars: m.stars });
+      finishedTypes.push(m.type);
+      slots.push(i);
+      P.money += m.money;
+      P.starTotal = (P.starTotal || 0) + m.stars;
+      P.missionLevel = (P.missionLevel || 0) + 1;
+      P.missions[i] = null;
+    });
+    P.missions = P.missions.filter(Boolean);
+    // New missions take the finished ones' places, and avoid the types just finished so the list changes.
+    for (const i of slots) {
+      const m = this.make(P, finishedTypes);
+      if (m) P.missions.splice(i, 0, m);
+    }
+    this.fill(P);
+    return done;
+  },
+  swapPrice(P) {
+    return Math.round((this.M.SwapBase || 10) + (this.M.SwapPerLevel || 0) * (P.missionLevel || 0));
+  },
+  // Pay to replace a mission you do not want.
+  swap(P, i) {
+    const old = P.missions[i];
+    if (!old || !A.Eco.spend(this.swapPrice(P))) return false;
+    P.missions.splice(i, 1);
+    const m = this.make(P, [old.type]);
+    P.missions.splice(i, 0, m || old);
+    A.Save.write();
+    return true;
+  },
+};
+
+};
+gdjs.GameCode.userFunc0x95c480 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -1486,7 +1747,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x91a470(runtimeScene);
+gdjs.GameCode.userFunc0x8bbf88(runtimeScene);
 
 }
 
@@ -1494,7 +1755,7 @@ gdjs.GameCode.userFunc0x91a470(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91a620(runtimeScene);
+gdjs.GameCode.userFunc0x8bc138(runtimeScene);
 
 }
 
@@ -1502,7 +1763,7 @@ gdjs.GameCode.userFunc0x91a620(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91a880(runtimeScene);
+gdjs.GameCode.userFunc0x8bc398(runtimeScene);
 
 }
 
@@ -1510,7 +1771,7 @@ gdjs.GameCode.userFunc0x91a880(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x917a08(runtimeScene);
+gdjs.GameCode.userFunc0x91eb50(runtimeScene);
 
 }
 
@@ -1518,7 +1779,7 @@ gdjs.GameCode.userFunc0x917a08(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x917be0(runtimeScene);
+gdjs.GameCode.userFunc0x93ccc8(runtimeScene);
 
 }
 
@@ -1526,7 +1787,7 @@ gdjs.GameCode.userFunc0x917be0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x917db8(runtimeScene);
+gdjs.GameCode.userFunc0x93cea0(runtimeScene);
 
 }
 
@@ -1534,12 +1795,20 @@ gdjs.GameCode.userFunc0x917db8(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8c6ed8(runtimeScene);
+gdjs.GameCode.userFunc0x93d078(runtimeScene);
 
 }
 
 
-};gdjs.GameCode.userFunc0x8c71a0 = function GDJSInlineCode(runtimeScene) {
+{
+
+
+gdjs.GameCode.userFunc0x95c480(runtimeScene);
+
+}
+
+
+};gdjs.GameCode.userFunc0x68dad0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -1565,7 +1834,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x8c71a0(runtimeScene);
+gdjs.GameCode.userFunc0x68dad0(runtimeScene);
 
 }
 
@@ -1585,6 +1854,8 @@ gdjs.GameCode.GDPieceObjects1.length = 0;
 gdjs.GameCode.GDPieceObjects2.length = 0;
 gdjs.GameCode.GDBallObjects1.length = 0;
 gdjs.GameCode.GDBallObjects2.length = 0;
+gdjs.GameCode.GDStarObjects1.length = 0;
+gdjs.GameCode.GDStarObjects2.length = 0;
 gdjs.GameCode.GDLauncherObjects1.length = 0;
 gdjs.GameCode.GDLauncherObjects2.length = 0;
 gdjs.GameCode.GDUiTextObjects1.length = 0;
@@ -1601,6 +1872,8 @@ gdjs.GameCode.GDPieceObjects1.length = 0;
 gdjs.GameCode.GDPieceObjects2.length = 0;
 gdjs.GameCode.GDBallObjects1.length = 0;
 gdjs.GameCode.GDBallObjects2.length = 0;
+gdjs.GameCode.GDStarObjects1.length = 0;
+gdjs.GameCode.GDStarObjects2.length = 0;
 gdjs.GameCode.GDLauncherObjects1.length = 0;
 gdjs.GameCode.GDLauncherObjects2.length = 0;
 gdjs.GameCode.GDUiTextObjects1.length = 0;

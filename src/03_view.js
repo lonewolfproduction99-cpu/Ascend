@@ -75,6 +75,8 @@ A.View = class {
     this.sky = new A.Paint(A.create(scene, 'SkyPaint', 'Sky', 0));
     this.world = new A.Paint(A.create(scene, 'WorldPaint', '', 1));
     this.pieceSprites = [];
+    this.starSprites = [];
+    this.spin = 0;
     this.ball = A.create(scene, 'Ball', '', 40);
     this.launcherBase = A.create(scene, 'Launcher', '', 30);
     this.launcherBase.setAnimationName('base');
@@ -236,6 +238,7 @@ A.View = class {
     }
     // ---- sprites
     this.syncPieces(sim);
+    this.syncStars(sim);
     const L = A.data.launcher;
     this.launcherBase.setPosition(X(L.X), Y(0));
     this.launcherBarrel.setPosition(X(L.X), Y(L.Y));
@@ -268,6 +271,21 @@ A.View = class {
       o.setOpacity(spent ? 170 : 255);
     }
     for (let i = geos.length; i < this.pieceSprites.length; i++) this.pieceSprites[i].hide(true);
+  }
+  // Stars: this run's (collected ones hidden) or, while building, the next run's. The slow spin is only a look.
+  syncStars(sim) {
+    const K = this.K;
+    const list = sim ? sim.stars : A.Eco.starWorld(A.Save.profile);
+    this.spin = (this.spin + 1.2) % 360;
+    for (let i = 0; i < list.length; i++) {
+      let o = this.starSprites[i];
+      if (!o) o = this.starSprites[i] = A.create(this.scene, 'Star', '', 25);
+      const s = list[i];
+      o.hide(!!s.got);
+      o.setPosition(s.x * K, -s.y * K);
+      o.setAngle(Math.sin(A.util.rad(this.spin)) * 14);
+    }
+    for (let i = list.length; i < this.starSprites.length; i++) this.starSprites[i].hide(true);
   }
   // Labels on the world (drawn by the UI so they stay sharp): height marks, best, the floor for sale, pop-ups.
   labels(ui) {

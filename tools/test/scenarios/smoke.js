@@ -7,15 +7,29 @@ module.exports = async ({ drag, shot, tap, tapLabel, tapWorld, state, waitFor, a
   // An empty track: the ball goes up and lands near the launcher (column 5).
   // Put the gold bonus pad there for this first run (test set-up), to check the doubled pay.
   assert(Number.isInteger(s.bonusCol) && s.bonusCol >= 0 && s.bonusCol < 7, 'a fresh save has a bonus pad (column ' + s.bonusCol + ')');
-  await evalG(() => { gdjs.Ascend.Save.profile.bonusCol = 5; });
+  // Also (test set-up) a star on the first throw's path (column 4, row 3) and one out of reach,
+  // and an easy goal, to check the star pay and a finished goal.
+  assert(s.starPos.length === 3 && s.missions.length === 3, 'a fresh save has 3 stars and 3 goals');
+  await evalG(() => {
+    const P = gdjs.Ascend.Save.profile;
+    P.bonusCol = 5;
+    P.starPos = [{ c: 4, r: 3 }, { c: 0, r: 5 }];
+    P.missions = [{ type: 'height', n: 3, money: 40, stars: 1, progress: 0 }, { type: 'chain', n: 5, money: 45, stars: 1, progress: 0 },
+      { type: 'total', n: 1000, money: 50, stars: 2, progress: 0 }];
+  });
   await sleep(300);
   await shot('01b_bonus_pad');
   await tapLabel('launch');
   await waitFor(() => gdjs.Ascend.game.mode === 'result');
   s = await state();
   assert(s.sim.result.height > 3 && s.sim.result.height < 6, 'empty track reaches ' + s.sim.result.height.toFixed(2) + ' m');
-  assert(s.money === s.pay.total && s.money > 0, 'the run paid ' + s.money);
-  assert(s.pay.bonus && s.pay.total === 2 * (s.pay.heightPay + s.sim.result.chainPay + s.pay.recordPay), 'landing on the bonus pad doubled the pay to ' + s.pay.total);
+  assert(s.pay.stars === 1 && s.pay.starPay === 10, 'the ball collected the star on its path (+$' + s.pay.starPay + ')');
+  assert(s.pay.bonus && s.pay.total === 2 * (s.pay.heightPay + s.sim.result.chainPay + s.pay.recordPay + s.pay.starPay), 'landing on the bonus pad doubled the pay to ' + s.pay.total);
+  assert(s.pay.missions.length === 1 && s.pay.missions[0].money === 40, 'the goal "' + s.pay.missions[0].text + '" was finished');
+  assert(s.money === s.pay.total + 40 && s.starTotal === 2, 'run pay plus the goal reward paid; 1 star collected + 1 from the goal');
+  assert(s.missions.length === 3 && s.missions[0].type !== 'height' && s.missionLevel === 1, 'a new goal replaced the finished one (' + s.missions[0].type + ')');
+  assert(Math.abs(s.missions[2].progress - s.sim.result.height) < 1e-9, 'the running total counted the run');
+  assert(s.starPos.length === 3 && JSON.stringify(s.starPos) !== '[{"c":4,"r":3},{"c":0,"r":5}]', 'new stars for the next run');
   assert(Number.isInteger(s.bonusCol) && s.bonusCol !== 5, 'the bonus pad moved for the next run (now column ' + s.bonusCol + ')');
   await shot('02_result_empty');
   await tapLabel('back');
@@ -53,6 +67,16 @@ module.exports = async ({ drag, shot, tap, tapLabel, tapWorld, state, waitFor, a
   assert(s.own.cannon === 1 && s.lv.pad === 1, 'bought a cannon and a pad upgrade');
   assert(s.money < before, 'buying spent money (' + before + ' -> ' + s.money + ')');
   await tapLabel('close');
+
+  // Goals: the sheet shows three, and a goal can be swapped for money.
+  await tapLabel('goals');
+  await shot('06c_goals');
+  const g0 = await state();
+  await tapLabel('swap:1');
+  const g1 = await state();
+  assert(g1.missions[1].type !== g0.missions[1].type && g1.money < g0.money, 'swapping goal 2 (' + g0.missions[1].type + ' -> ' + g1.missions[1].type + ') cost ' + (g0.money - g1.money));
+  await tapLabel('close');
+  assert((await state()).mode === 'build', 'the goals sheet closes');
 
   // The cannon catches the ball on its way down and fires it back across: a x2 chain.
   await tapLabel('sel:cannon');

@@ -8,18 +8,19 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 global.gdjs = {};
-for (const f of ['00_core.js', '02_sim.js']) vm.runInThisContext('(function(){' + fs.readFileSync(path.join(ROOT, 'src', f), 'utf8') + '\n})();', { filename: f }); // each file in its own scope, as in GDevelop
+for (const f of ['00_core.js', '01_save.js', '02_sim.js', '06_missions.js']) vm.runInThisContext('(function(){' + fs.readFileSync(path.join(ROOT, 'src', f), 'utf8') + '\n})();', { filename: f }); // each file in its own scope, as in GDevelop
 const A = gdjs.Ascend;
 const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'game_data.json'), 'utf8'));
-const D = A.prepareData({ balance: raw.Balance, launcher: raw.Launcher, pieces: raw.Pieces, upgrades: raw.Upgrades });
+const D = A.prepareData({ balance: raw.Balance, launcher: raw.Launcher, pieces: raw.Pieces, upgrades: raw.Upgrades, missions: raw.Missions || {} });
+A.data = D;
 
 function values(levels) {
   const v = {};
   for (const u of D.upgrades) v[u.Id] = u.Base + u.PerLevel * ((levels || {})[u.Id] || 0);
   return v;
 }
-function run(pieces, aim, levels, bonusCol) {
-  const sim = new A.Sim(D, pieces, aim || 0, values(levels), bonusCol === undefined ? null : bonusCol);
+function run(pieces, aim, levels, bonusCol, stars) {
+  const sim = new A.Sim(D, pieces, aim || 0, values(levels), bonusCol === undefined ? null : bonusCol, stars);
   return sim.runToEnd();
 }
 
@@ -55,6 +56,41 @@ check('landing on the bonus pad counts', run([], 0, null, landCol).bonus === tru
 check('landing beside the bonus pad does not', run([], 0, null, (landCol + 1) % D.balance.Cols).bonus === false);
 check('no bonus pad, no bonus', run([]).bonus === false);
 check('the bonus pad does not change the flight', run([], 0, null, landCol).height === empty.height);
+// Stars: one on the ball's path is collected, one beside it is not, and neither changes the flight.
+{
+  const sim = new A.Sim(D, [], 0, values(), null);
+  sim.runToEnd();
+  const k = Math.floor(sim.trail.length / 4) * 2; // a point on the way up
+  const onPath = { x: sim.trail[k], y: sim.trail[k + 1] };
+  const got = run([], 0, null, null, [onPath]);
+  check('a star on the ball\'s path is collected', got.stars === 1, 'star at ' + onPath.x + ',' + onPath.y);
+  check('a star away from the path is not', run([], 0, null, null, [{ x: 25, y: 300 }]).stars === 0);
+  check('stars never change the flight', got.height === empty.height && got.time === empty.time);
+}
+// Missions: three different goals, finished ones pay and are replaced, totals add up over runs, swapping costs.
+{
+  const P = A.Save.upgrade(null);
+  A.Save.profile = P;
+  check('a new save has 3 goals of different types', P.missions.length === 3 && new Set(P.missions.map((m) => m.type)).size === 3, P.missions.map((m) => m.type).join(', '));
+  check('a new save has its stars in owned floors', P.starPos.length === D.balance.StarCount && P.starPos.every((c) => c.r < P.rows));
+  P.missions = [{ type: 'height', n: 5, money: 40, stars: 1, progress: 0 }, { type: 'total', n: 10, money: 50, stars: 2, progress: 0 }, { type: 'chain', n: 3, money: 45, stars: 1, progress: 0 }];
+  const r1 = { height: 6, bestChain: 1, stars: 0, fired: 1, bonus: false, pieces: 1 };
+  const money0 = P.money;
+  const done = A.Missions.onRun(P, r1);
+  check('a met goal pays and is replaced', done.length === 1 && P.money === money0 + 40 && P.starTotal === 1 && P.missionLevel === 1 && P.missions.length === 3, done.map((d) => d.text).join('; '));
+  check('the new goal is a different type', P.missions[0].type !== 'height' && new Set(P.missions.map((m) => m.type)).size === 3, P.missions.map((m) => m.type).join(', '));
+  const total = P.missions.find((m) => m.type === 'total');
+  check('a running total keeps its progress', total && total.progress === 6);
+  A.Missions.onRun(P, r1);
+  check('the running total finishes on a later run', !P.missions.some((m) => m.type === 'total' && m.progress >= 10) && P.missionLevel === 2);
+  P.money = 0;
+  check('swapping needs money', A.Missions.swap(P, 0) === false);
+  P.money = 1000;
+  const t0 = P.missions[0].type;
+  check('swapping replaces the goal with another type', A.Missions.swap(P, 0) === true && P.missions[0].type !== t0 && P.money < 1000);
+  const old = A.Save.upgrade({ money: 5, rows: 6, pieces: [], own: {}, lv: {} });
+  check('an old save gets goals and stars', old.missions.length === 3 && old.starPos.length === 3);
+}
 // Runs end only on the ground, or sitting still on a piece: never in mid-air. Random tracks (fixed seed).
 let seed = 12345;
 const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
