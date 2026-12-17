@@ -404,12 +404,11 @@ A.Game = class {
     const style = this.shopTab === 'style';
     const listTop = y0 + 220;
     const listBottom = H - 24;
-    if (style) {
-      // Cards first, partly scrolled out ones included; a strip in the panel colour hides what is
-      // above the list, and the header is drawn over it.
-      this.drawStyle(listTop, listBottom);
-      ui.rect(0, y0 + 36, W, listTop - y0 - 36, T.panel);
-    }
+    // The list first, partly scrolled out rows and cards included; a strip in the panel colour hides
+    // what is above the list, and the header is drawn over it.
+    if (style) this.drawStyle(listTop, listBottom);
+    else this.drawPieceList(listTop, listBottom);
+    ui.rect(0, y0 + 36, W, listTop - y0 - 36, T.panel);
     ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
     if (style) {
       ui.star(46, y0 + 104, 13);
@@ -419,31 +418,48 @@ A.Game = class {
     const tw = (W - 64 - 12) / 2;
     ui.button('tab:up', 32, y0 + 140, tw, 64, 'Pieces & upgrades', { size: 26, color: style ? T.button : T.buttonOn });
     ui.button('tab:style', 32 + tw + 12, y0 + 140, tw, 64, 'Balls & trails', { size: 26, color: style ? T.buttonOn : T.button });
-    if (style) return;
+  }
+  // The Pieces & upgrades tab: a scrolling list of rows.
+  drawPieceList(listTop, listBottom) {
+    const ui = this.ui;
+    const T = A.Theme;
+    const W = ui.W;
     const rows = this.shopRows();
     const heights = rows.map((r) => (r.head ? 64 : 124));
     const total = heights.reduce((a, b) => a + b, 0);
     this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
     let y = listTop - this.shopScroll;
     const x = 32;
+    // Shapes may be cut (the cover hides them); text and buttons draw over the cover, so only whole ones show.
+    const vis = (cy, r) => cy - r >= listTop && cy + r <= listBottom + 24;
+    const top = (yy) => Math.max(yy, listTop - 40); // nothing reaches above the cover strip
     rows.forEach((r, i) => {
       const h = heights[i];
-      const visible = y >= listTop - 2 && y + h <= listBottom + 2;
-      if (visible) {
-        if (r.head) ui.text(r.head, x, y + 38, 26, T.muted, 'left');
-        else {
-          ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
+      if (y + h > listTop && y < listBottom) {
+        if (r.head) {
+          if (vis(y + 38, 16)) ui.text(r.head, x, y + 38, 26, T.muted, 'left');
+        } else {
+          if (y >= listTop - 40) ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
           let nx = x;
           if (r.swatch) {
-            ui.round(x, y + 26, 28, 28, 7, r.swatch);
+            if (y + 26 >= listTop - 40) ui.round(x, y + 26, 28, 28, 7, r.swatch);
             nx += 42;
           }
           const bw = 170;
           const tw = W - 2 * x - bw - 20 - (nx - x);
-          const name = ui.text(r.name, nx, y + 40, 30, T.ink, 'left', tw);
-          if (r.note) ui.text(r.note, nx + name.getWidth() + 12, y + 42, 22, T.muted, 'left');
-          ui.text(r.sub, x, y + 86, 22, T.muted, 'left', W - 2 * x - bw - 20);
-          ui.button(r.tag, W - x - bw, y + 20, bw, 84, r.label, { color: T.accent, textColor: T.dark, disabled: !!r.off, size: 30 });
+          if (vis(y + 40, 18)) {
+            const name = ui.text(r.name, nx, y + 40, 30, T.ink, 'left', tw);
+            if (r.note) ui.text(r.note, nx + name.getWidth() + 12, y + 42, 22, T.muted, 'left');
+          }
+          if (vis(y + 86, 14)) ui.text(r.sub, x, y + 86, 22, T.muted, 'left', W - 2 * x - bw - 20);
+          const by = y + 20;
+          if (by >= listTop && by + 84 <= listBottom + 24) {
+            ui.button(r.tag, W - x - bw, by, bw, 84, r.label, { color: T.accent, textColor: T.dark, disabled: !!r.off, size: 30 });
+          } else if (by + 84 > listTop - 40) {
+            // A button cut by the edge of the list: its box only, not tappable.
+            const t = top(by);
+            ui.round(W - x - bw, t, bw, by + 84 - t, 18, r.off ? '58;62;88' : T.accent);
+          }
         }
       }
       y += h;

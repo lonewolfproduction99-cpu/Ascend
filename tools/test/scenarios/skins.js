@@ -6,6 +6,15 @@ module.exports = async ({ drag, shot, tapLabel, state, waitFor, assert, sleep, e
     for (const k of ['ball', 'trail']) for (const it of A.Skins.list(k)) if (!P.skins.includes(k + ':' + it.Id)) P.skins.push(k + ':' + it.Id);
   });
   await tapLabel('shop');
+  // Pieces & upgrades: after half a row's scroll, the cut row still shows its lower part (no gap).
+  await drag(300, 900, 300, 840);
+  await sleep(200);
+  await shot('00a_pieces_part');
+  const rows = await evalG(() => {
+    const g = gdjs.Ascend.game;
+    return { scroll: g.shopScroll, buttons: g.ui.hits.filter((h) => /^(buy|up):/.test(h.tag)).length };
+  });
+  assert(rows.scroll > 20 && rows.buttons >= 5, 'the pieces list scrolled ' + Math.round(rows.scroll) + ' px and still shows ' + rows.buttons + ' whole buy buttons');
   await tapLabel('tab:style');
   // Half a card's scroll: the cards cut by the top of the list still show their lower part (no gap).
   await drag(300, 900, 300, 780);
