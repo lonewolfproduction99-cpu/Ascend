@@ -8,7 +8,7 @@ They only stand in until the owner's art arrives. Sizes are 2x world units (a 50
   piece_booster.png   72 x 72   ring with an arrow pointing UP
   piece_fan.png      100 x 100  fan housing blowing UP
   piece_cannon.png   100 x 100  cannon, barrel pointing UP
-  ball.png            40 x 40   the ball (radius 18)
+  ball_<skin>.png     40 x 40   one per ball skin (data Skins.Balls), radius 18, centred
   star.png            52 x 52   a star to collect, centred
   launcher_base.png   84 x 30   origin bottom centre (on the ground)
   launcher_barrel.png 30 x 56   pivot at (15, 46), pointing UP
@@ -107,11 +107,78 @@ def cannon():
     save(im, "piece_cannon.png", 100, 100)
 
 
-def ball():
+def ball_img():
     im, d = canvas(40, 40)
-    d.ellipse(s(2, 2, 38, 38), fill=(255, 210, 63), outline=(122, 74, 0), width=3 * SS)
-    d.ellipse(s(10, 8, 18, 15), fill=(255, 245, 200))
-    save(im, "ball.png", 40, 40)
+    return im, d
+
+
+def ball_save(im, d, ident, outline):
+    d.ellipse(s(2, 2, 38, 38), outline=outline, width=3 * SS)
+    shine = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(shine).ellipse(s(10, 8, 17, 14), fill=(255, 255, 255, 150))
+    im = Image.alpha_composite(im, shine)
+    # keep only the disc
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).ellipse(s(2, 2, 38, 38), fill=255)
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    out.paste(im, (0, 0), mask)
+    save(out, "ball_%s.png" % ident, 40, 40)
+
+
+def balls():
+    import math
+    # classic: yellow
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(255, 210, 63))
+    ball_save(im, d, "classic", (122, 74, 0))
+    # tennis: green with two curved seams
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(205, 235, 60))
+    d.arc(s(-14, 4, 14, 36), -60, 60, fill=(255, 255, 255), width=3 * SS)
+    d.arc(s(26, 4, 54, 36), 120, 240, fill=(255, 255, 255), width=3 * SS)
+    ball_save(im, d, "tennis", (110, 130, 20))
+    # beach: six coloured wedges
+    im, d = ball_img()
+    cols = [(255, 80, 80), (255, 255, 255), (60, 150, 255), (255, 255, 255), (255, 210, 50), (255, 255, 255)]
+    for i, c in enumerate(cols):
+        d.pieslice(s(2, 2, 38, 38), i * 60, i * 60 + 60, fill=c)
+    d.ellipse(s(16, 16, 24, 24), fill=(255, 255, 255))
+    ball_save(im, d, "beach", (120, 120, 140))
+    # eight: black with a white disc
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(30, 30, 38))
+    d.ellipse(s(12, 12, 28, 28), fill=(245, 245, 245))
+    d.ellipse(s(17, 13, 23, 19), outline=(30, 30, 38), width=2 * SS)
+    d.ellipse(s(16, 19, 24, 27), outline=(30, 30, 38), width=2 * SS)
+    ball_save(im, d, "eight", (0, 0, 0))
+    # moon: grey with craters
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(200, 200, 210))
+    for x, y, r in ((13, 14, 4), (25, 22, 6), (14, 28, 3), (27, 10, 2.5)):
+        d.ellipse(s(x - r, y - r, x + r, y + r), fill=(160, 160, 175))
+    ball_save(im, d, "moon", (100, 100, 115))
+    # planet: blue with bands
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(80, 130, 240))
+    for y, c in ((10, (130, 180, 255)), (20, (230, 190, 120)), (29, (130, 180, 255))):
+        d.rectangle(s(0, y - 2.5, 40, y + 2.5), fill=c)
+    ball_save(im, d, "planet", (30, 50, 130))
+    # fire: orange with a hot core
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(240, 80, 20))
+    d.ellipse(s(8, 8, 32, 32), fill=(255, 150, 30))
+    d.ellipse(s(14, 14, 26, 26), fill=(255, 235, 120))
+    ball_save(im, d, "fire", (140, 30, 10))
+    # gem: faceted purple
+    im, d = ball_img()
+    d.ellipse(s(2, 2, 38, 38), fill=(170, 80, 230))
+    for i in range(6):
+        a = math.pi / 3 * i
+        b = a + math.pi / 3
+        c = (200, 120, 255) if i % 2 == 0 else (130, 50, 200)
+        d.polygon(s(20, 20, 20 + math.cos(a) * 20, 20 + math.sin(a) * 20, 20 + math.cos(b) * 20, 20 + math.sin(b) * 20), fill=c)
+    d.regular_polygon((20 * SS, 20 * SS, 8 * SS), 6, fill=(235, 200, 255))
+    ball_save(im, d, "gem", (80, 20, 130))
 
 
 def star():
@@ -140,5 +207,5 @@ def launcher():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for f in (ramp, pad, bumper, booster, fan, cannon, ball, star, launcher):
+    for f in (ramp, pad, bumper, booster, fan, cannon, balls, star, launcher):
         f()

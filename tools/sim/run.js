@@ -8,10 +8,10 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 global.gdjs = {};
-for (const f of ['00_core.js', '01_save.js', '02_sim.js', '06_missions.js']) vm.runInThisContext('(function(){' + fs.readFileSync(path.join(ROOT, 'src', f), 'utf8') + '\n})();', { filename: f }); // each file in its own scope, as in GDevelop
+for (const f of ['00_core.js', '01_save.js', '02_sim.js', '06_missions.js', '07_skins.js']) vm.runInThisContext('(function(){' + fs.readFileSync(path.join(ROOT, 'src', f), 'utf8') + '\n})();', { filename: f }); // each file in its own scope, as in GDevelop
 const A = gdjs.Ascend;
 const raw = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'game_data.json'), 'utf8'));
-const D = A.prepareData({ balance: raw.Balance, launcher: raw.Launcher, pieces: raw.Pieces, upgrades: raw.Upgrades, missions: raw.Missions || {} });
+const D = A.prepareData({ balance: raw.Balance, launcher: raw.Launcher, pieces: raw.Pieces, upgrades: raw.Upgrades, missions: raw.Missions || {}, skins: raw.Skins || {} });
 A.data = D;
 
 function values(levels) {
@@ -90,6 +90,32 @@ check('the bonus pad does not change the flight', run([], 0, null, landCol).heig
   check('swapping replaces the goal with another type', A.Missions.swap(P, 0) === true && P.missions[0].type !== t0 && P.money < 1000);
   const old = A.Save.upgrade({ money: 5, rows: 6, pieces: [], own: {}, lv: {} });
   check('an old save gets goals and stars', old.missions.length === 3 && old.starPos.length === 3);
+}
+// Skins: free ones are owned, prices are paid in stars, milestones unlock by themselves, old saves are fixed.
+{
+  const S = A.Skins;
+  const P = A.Save.upgrade(null);
+  A.Save.profile = P;
+  check('a new save wears the classic ball and gold trail', P.ball === 'classic' && P.trail === 'classic' && P.skins.length === 0);
+  const priced = S.list('ball').find((b) => b.Price > 0);
+  P.starTotal = priced.Price - 1;
+  check('a skin needs enough stars', S.tap(P, 'ball', priced.Id) !== '' && P.ball === 'classic' && P.starTotal === priced.Price - 1);
+  P.starTotal = priced.Price + 2;
+  check('buying a skin spends stars and wears it', S.tap(P, 'ball', priced.Id) === '' && P.ball === priced.Id && P.starTotal === 2 && P.skins.includes('ball:' + priced.Id));
+  S.tap(P, 'ball', 'classic');
+  check('an owned skin is equipped again for free', S.tap(P, 'ball', priced.Id) === '' && P.starTotal === 2);
+  const earned = S.list('ball').find((b) => b.Unlock && b.Unlock.Type === 'best');
+  check('a milestone skin cannot be bought', S.tap(P, 'ball', earned.Id) !== '' && !S.owns(P, 'ball', earned.Id));
+  P.best = earned.Unlock.Value - 0.5;
+  check('not unlocked before the milestone', S.checkUnlocks(P).length === 0);
+  P.best = earned.Unlock.Value + 1;
+  const got = S.checkUnlocks(P);
+  check('reaching the milestone unlocks it once', got.length === 1 && got[0].id === earned.Id && S.checkUnlocks(P).length === 0 && S.status(P, 'ball', earned.Id).state === 'owned');
+  const pay = A.Eco.payRun({ result: { height: 2, chainPay: 0, bestChain: 1, fired: 0, stars: 0, bonus: false, pieces: 0 }, trail: [] });
+  check('payRun reports unlocks', Array.isArray(pay.unlocked));
+  const old = A.Save.upgrade({ money: 5, rows: 6, pieces: [], own: {}, lv: {}, skins: ['ball:nope', 'trail:sparkle'], ball: 'nope', trail: 'sparkle' });
+  check('an old or broken save is fixed', old.ball === 'classic' && old.trail === 'sparkle' && old.skins.length === 1);
+  check('every ball skin has a sprite', S.list('ball').every((b) => fs.existsSync(path.join(ROOT, 'game', 'assets', 'sprites', 'ball_' + b.Id + '.png'))));
 }
 // Runs end only on the ground, or sitting still on a piece: never in mid-air. Random tracks (fixed seed).
 let seed = 12345;

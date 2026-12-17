@@ -49,6 +49,15 @@ A.Paint = class {
     o.setFillOpacity(alpha === undefined ? 255 : alpha);
     o.drawEllipse(x, y, w, h);
   }
+  ring(x, y, r, color, alpha, width) {
+    const o = this.o;
+    o.setOutlineSize(width || 2);
+    o.setOutlineColor(color);
+    o.setOutlineOpacity(alpha === undefined ? 255 : alpha);
+    o.setFillOpacity(0);
+    o.drawCircle(x, y, r);
+    o.setOutlineSize(0);
+  }
   line(x1, y1, x2, y2, w, color, alpha) {
     const o = this.o;
     o.setOutlineColor(color);
@@ -230,11 +239,12 @@ A.View = class {
     }
     // ---- the ball's recent path
     if (sim && g.mode === 'run') {
+      // The worn trail (07_skins.js), from the last ~1.3 s of the path to the ball.
       const t = sim.trail;
-      const n = t.length;
-      const from = Math.max(2, n - 40);
-      for (let i = from; i + 1 < n; i += 2) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 6, '255;220;80', Math.round(((i - from) / 40) * 200));
-      if (n >= 2) w.line(X(t[n - 2]), Y(t[n - 1]), X(sim.x), Y(sim.y), 6, '255;220;80', 200);
+      const pts = [];
+      for (let i = Math.max(0, t.length - 80); i + 1 < t.length; i += 2) pts.push(X(t[i]), Y(t[i + 1]));
+      pts.push(X(sim.x), Y(sim.y));
+      A.Trails.draw(w, A.Save.profile.trail, pts, 2, sim.t);
     }
     // ---- sprites
     this.syncPieces(sim);
@@ -245,6 +255,17 @@ A.View = class {
     this.launcherBarrel.setAngle(L.Angles[P.aim % L.Angles.length] || 0);
     if (sim) {
       this.ball.hide(false);
+      const skin = A.Save.profile.ball;
+      if (this.ball.getAnimationName() !== skin) this.ball.setAnimationName(skin);
+      // Roll: turn by the distance moved (a look only, so patterned skins show they spin).
+      if (this.lastSim !== sim) {
+        this.lastSim = sim;
+        this.lastX = sim.x;
+        this.ballAngle = 0;
+      }
+      this.ballAngle = (this.ballAngle + ((sim.x - this.lastX) / A.data.balance.BallRadius) * 57.3) % 360;
+      this.lastX = sim.x;
+      this.ball.setAngle(this.ballAngle);
       this.ball.setPosition(X(sim.x), Y(sim.y));
     } else this.ball.hide(true);
   }

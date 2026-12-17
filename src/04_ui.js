@@ -25,6 +25,7 @@ A.UI = class {
     this.over = new A.Paint(A.create(scene, 'UiPaint', 'UI', 30));
     this.texts = [];
     this.ti = 0;
+    this.sprites = {}; // pools of sprites shown on the interface, by object name: {list, i}
     this.hits = [];
     this.next = [];
     this.top = false;
@@ -40,11 +41,16 @@ A.UI = class {
     this.base.o.clear();
     this.over.o.clear();
     this.ti = 0;
+    for (const k in this.sprites) this.sprites[k].i = 0;
     this.next = [];
     this.top = false;
   }
   end() {
     for (let i = this.ti; i < this.texts.length; i++) this.texts[i].hide(true);
+    for (const k in this.sprites) {
+      const p = this.sprites[k];
+      for (let i = p.i; i < p.list.length; i++) p.list[i].hide(true);
+    }
     this.hits = this.next;
   }
   // Draw on the sheet level from here on (until the frame ends).
@@ -60,6 +66,20 @@ A.UI = class {
   }
   round(x, y, w, h, r, color, alpha, line, lineW) {
     this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);
+  }
+  // A sprite on the interface (an animation of a scene object), centred at x, y.
+  sprite(name, anim, x, y, scale, angle) {
+    const p = this.sprites[name] || (this.sprites[name] = { list: [], i: 0 });
+    let o = p.list[p.i];
+    if (!o) o = p.list[p.i] = A.create(this.scene, name, 'UI', 25);
+    p.i++;
+    o.hide(false);
+    o.setZOrder(this.top ? 45 : 25);
+    if (o.getAnimationName() !== anim) o.setAnimationName(anim);
+    o.setScale(scale || 1);
+    o.setAngle(angle || 0);
+    o.setPosition(x, y);
+    return o;
   }
   // A five-pointed star icon (the font has no star character).
   star(cx, cy, r, color) {
@@ -124,6 +144,10 @@ A.UI = class {
     this.next.push({ tag, x, y, w, h, disabled: !!opts.disabled, top: this.top });
   }
   // What a tap at (x, y) hits: {tag} for a button, {blocked} when a sheet is open, or {} for the world.
+  // A tap area with no drawing of its own (cards draw themselves).
+  area(tag, x, y, w, h) {
+    this.next.push({ tag, x, y, w, h, disabled: false, top: this.top });
+  }
   hitTest(x, y) {
     const hasTop = this.hits.some((h) => h.top);
     for (let i = this.hits.length - 1; i >= 0; i--) {

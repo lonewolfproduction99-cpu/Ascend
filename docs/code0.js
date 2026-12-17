@@ -19,7 +19,7 @@ gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x8bbf88 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x94ec58 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -39,6 +39,7 @@ A.loadData = function (runtimeScene) {
     sky: read('Sky', []),
     hints: read('Hints', {}),
     missions: read('Missions', {}),
+    skins: read('Skins', {}),
   });
   return A.data;
 };
@@ -70,6 +71,14 @@ A.util = {
     n = Math.imul(n, 2246822519) >>> 0;
     n ^= n >>> 13;
     return (n >>> 0) / 4294967296;
+  },
+  // Hue 0-360, saturation and value 0-1 -> "r;g;b".
+  hsv(h, s, v) {
+    const f = (n) => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return f(5) + ';' + f(3) + ';' + f(1);
   },
   money: (v) => '$' + Math.round(v).toLocaleString('en-US'),
 };
@@ -159,7 +168,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x8bc138 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x95d520 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -194,6 +203,9 @@ A.Save = {
       starTotal: 0, // stars collected (from runs and missions): the currency for ball skins later
       missions: [], // active missions (06_missions.js)
       missionLevel: 0, // missions finished: targets and rewards grow with it
+      skins: [], // ball skins and trails owned beyond the free ones: "ball:<id>", "trail:<id>" (07_skins.js)
+      ball: 'classic', // the ball skin worn
+      trail: 'classic', // the trail worn
     };
   },
   load() {
@@ -228,6 +240,7 @@ A.Save = {
     out.starPos = out.starPos.filter((s) => s && s.c >= 0 && s.c < B.Cols && s.r >= 0 && s.r < out.rows);
     if (!out.starPos.length) out.starPos = A.Eco.rollStars(out);
     A.Missions.fill(out);
+    A.Skins.fix(out);
     return out;
   },
   write() {
@@ -354,13 +367,14 @@ A.Eco = {
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
     const missions = A.Missions.onRun(P, r); // pays its own rewards (not doubled by the bonus pad)
+    const unlocked = A.Skins.checkUnlocks(P); // milestone skins reached by this run
     A.Save.write();
-    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, unlocked, total };
   },
 };
 
 };
-gdjs.GameCode.userFunc0x8bc398 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x9512c0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -674,7 +688,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x91eb50 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x9360f0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -726,6 +740,15 @@ A.Paint = class {
     o.setFillColor(color);
     o.setFillOpacity(alpha === undefined ? 255 : alpha);
     o.drawEllipse(x, y, w, h);
+  }
+  ring(x, y, r, color, alpha, width) {
+    const o = this.o;
+    o.setOutlineSize(width || 2);
+    o.setOutlineColor(color);
+    o.setOutlineOpacity(alpha === undefined ? 255 : alpha);
+    o.setFillOpacity(0);
+    o.drawCircle(x, y, r);
+    o.setOutlineSize(0);
   }
   line(x1, y1, x2, y2, w, color, alpha) {
     const o = this.o;
@@ -908,11 +931,12 @@ A.View = class {
     }
     // ---- the ball's recent path
     if (sim && g.mode === 'run') {
+      // The worn trail (07_skins.js), from the last ~1.3 s of the path to the ball.
       const t = sim.trail;
-      const n = t.length;
-      const from = Math.max(2, n - 40);
-      for (let i = from; i + 1 < n; i += 2) w.line(X(t[i - 2]), Y(t[i - 1]), X(t[i]), Y(t[i + 1]), 6, '255;220;80', Math.round(((i - from) / 40) * 200));
-      if (n >= 2) w.line(X(t[n - 2]), Y(t[n - 1]), X(sim.x), Y(sim.y), 6, '255;220;80', 200);
+      const pts = [];
+      for (let i = Math.max(0, t.length - 80); i + 1 < t.length; i += 2) pts.push(X(t[i]), Y(t[i + 1]));
+      pts.push(X(sim.x), Y(sim.y));
+      A.Trails.draw(w, A.Save.profile.trail, pts, 2, sim.t);
     }
     // ---- sprites
     this.syncPieces(sim);
@@ -923,6 +947,17 @@ A.View = class {
     this.launcherBarrel.setAngle(L.Angles[P.aim % L.Angles.length] || 0);
     if (sim) {
       this.ball.hide(false);
+      const skin = A.Save.profile.ball;
+      if (this.ball.getAnimationName() !== skin) this.ball.setAnimationName(skin);
+      // Roll: turn by the distance moved (a look only, so patterned skins show they spin).
+      if (this.lastSim !== sim) {
+        this.lastSim = sim;
+        this.lastX = sim.x;
+        this.ballAngle = 0;
+      }
+      this.ballAngle = (this.ballAngle + ((sim.x - this.lastX) / A.data.balance.BallRadius) * 57.3) % 360;
+      this.lastX = sim.x;
+      this.ball.setAngle(this.ballAngle);
       this.ball.setPosition(X(sim.x), Y(sim.y));
     } else this.ball.hide(true);
   }
@@ -1010,7 +1045,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x93ccc8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x936290 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1039,6 +1074,7 @@ A.UI = class {
     this.over = new A.Paint(A.create(scene, 'UiPaint', 'UI', 30));
     this.texts = [];
     this.ti = 0;
+    this.sprites = {}; // pools of sprites shown on the interface, by object name: {list, i}
     this.hits = [];
     this.next = [];
     this.top = false;
@@ -1054,11 +1090,16 @@ A.UI = class {
     this.base.o.clear();
     this.over.o.clear();
     this.ti = 0;
+    for (const k in this.sprites) this.sprites[k].i = 0;
     this.next = [];
     this.top = false;
   }
   end() {
     for (let i = this.ti; i < this.texts.length; i++) this.texts[i].hide(true);
+    for (const k in this.sprites) {
+      const p = this.sprites[k];
+      for (let i = p.i; i < p.list.length; i++) p.list[i].hide(true);
+    }
     this.hits = this.next;
   }
   // Draw on the sheet level from here on (until the frame ends).
@@ -1074,6 +1115,20 @@ A.UI = class {
   }
   round(x, y, w, h, r, color, alpha, line, lineW) {
     this.paint.round(x, y, x + w, y + h, r, color, alpha, line, lineW);
+  }
+  // A sprite on the interface (an animation of a scene object), centred at x, y.
+  sprite(name, anim, x, y, scale, angle) {
+    const p = this.sprites[name] || (this.sprites[name] = { list: [], i: 0 });
+    let o = p.list[p.i];
+    if (!o) o = p.list[p.i] = A.create(this.scene, name, 'UI', 25);
+    p.i++;
+    o.hide(false);
+    o.setZOrder(this.top ? 45 : 25);
+    if (o.getAnimationName() !== anim) o.setAnimationName(anim);
+    o.setScale(scale || 1);
+    o.setAngle(angle || 0);
+    o.setPosition(x, y);
+    return o;
   }
   // A five-pointed star icon (the font has no star character).
   star(cx, cy, r, color) {
@@ -1138,6 +1193,10 @@ A.UI = class {
     this.next.push({ tag, x, y, w, h, disabled: !!opts.disabled, top: this.top });
   }
   // What a tap at (x, y) hits: {tag} for a button, {blocked} when a sheet is open, or {} for the world.
+  // A tap area with no drawing of its own (cards draw themselves).
+  area(tag, x, y, w, h) {
+    this.next.push({ tag, x, y, w, h, disabled: false, top: this.top });
+  }
   hitTest(x, y) {
     const hasTop = this.hits.some((h) => h.top);
     for (let i = this.hits.length - 1; i >= 0; i--) {
@@ -1158,7 +1217,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x93cea0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x938110 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1186,6 +1245,7 @@ A.Game = class {
     this.pay = null;
     this.msg = null; // a short message over the tray: {text, until}
     this.shopScroll = 0;
+    this.shopTab = 'up'; // 'up' (pieces, upgrades, tower) or 'style' (balls and trails)
     this.resetArm = false;
     this.pickDefault();
   }
@@ -1270,10 +1330,17 @@ A.Game = class {
     else this.say('Floor ' + (this.P.rows + 1) + ' costs ' + A.util.money(price), 1500);
   }
   onButton(tag) {
-    const [kind, arg] = tag.split(':');
+    const [kind, arg, arg2] = tag.split(':');
     if (kind === 'sel') this.sel = arg;
     else if (kind === 'launch') this.startRun();
     else if (kind === 'goals') this.mode = 'goals';
+    else if (kind === 'tab') {
+      if (this.shopTab !== arg) this.shopScroll = 0;
+      this.shopTab = arg;
+    } else if (kind === 'skin') {
+      const msg = A.Skins.tap(this.P, arg, arg2);
+      if (msg) this.say(msg, 1800);
+    }
     else if (kind === 'swap') {
       if (!A.Missions.swap(this.P, Number(arg))) this.say('Swapping a goal costs ' + A.util.money(A.Missions.swapPrice(this.P)));
     } else if (kind === 'shop') {
@@ -1446,6 +1513,7 @@ A.Game = class {
     if (pay.recordPay) rows.push({ name: 'Record bonus', sub: Math.round(B.RecordBonus * 100) + '% of height pay', v: pay.recordPay });
     if (pay.bonusPay) rows.push({ name: 'Bonus pad', sub: 'Landed on the gold pad: pay x' + B.BonusPadMultiplier, v: pay.bonusPay });
     for (const m of pay.missions || []) rows.push({ name: 'Goal done!', sub: m.text, v: m.money, star: m.stars, goal: true });
+    for (const u of pay.unlocked || []) rows.push({ name: 'Unlocked!', sub: 'New ' + u.kind + ': ' + u.name + ' (Shop, Balls & trails)', v: null, goal: true });
     const grand = pay.total + (pay.missions || []).reduce((a, m) => a + m.money, 0);
     // The sheet grows with its rows, up to just under the top bar; rows shrink if they must.
     const head = 216;
@@ -1467,7 +1535,7 @@ A.Game = class {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
       ui.text(row.name, x, y + rowH * 0.36, 28, row.goal ? T.accent : T.ink, 'left');
       ui.text(row.sub, x, y + rowH * 0.74, 21, T.muted, 'left', W - 2 * x - 190);
-      ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
+      if (row.v !== null) ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
       if (row.star) {
         ui.star(W - x - 52, y + rowH * 0.74, 12);
         ui.text('+' + row.star, W - x, y + rowH * 0.74, 22, T.ink, 'right');
@@ -1555,10 +1623,18 @@ A.Game = class {
     const y0 = A.Layout.TOP + 12;
     ui.round(0, y0, W, H - y0 + 40, 36, T.panel);
     ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
-    ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
+    const style = this.shopTab === 'style';
+    if (style) {
+      ui.star(46, y0 + 104, 13);
+      ui.text('You have ' + this.P.starTotal + ' stars', 66, y0 + 104, 26, T.accent, 'left');
+    } else ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
     ui.button('close', W - 32 - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
-    const listTop = y0 + 140;
+    const tw = (W - 64 - 12) / 2;
+    ui.button('tab:up', 32, y0 + 140, tw, 64, 'Pieces & upgrades', { size: 26, color: style ? T.button : T.buttonOn });
+    ui.button('tab:style', 32 + tw + 12, y0 + 140, tw, 64, 'Balls & trails', { size: 26, color: style ? T.buttonOn : T.button });
+    const listTop = y0 + 220;
     const listBottom = H - 24;
+    if (style) return this.drawStyle(listTop, listBottom);
     const rows = this.shopRows();
     const heights = rows.map((r) => (r.head ? 64 : 124));
     const total = heights.reduce((a, b) => a + b, 0);
@@ -1589,6 +1665,77 @@ A.Game = class {
     });
   }
 
+  // The Balls & trails tab: cards in a scrolling grid, 3 to a row.
+  drawStyle(listTop, listBottom) {
+    const ui = this.ui;
+    const T = A.Theme;
+    const S = A.Skins;
+    const P = this.P;
+    const W = ui.W;
+    const x = 32;
+    const gap = 14;
+    const cw = (W - 2 * x - 2 * gap) / 3;
+    const ch = 236;
+    const sections = [
+      { head: 'Balls', kind: 'ball' },
+      { head: 'Trails', kind: 'trail' },
+    ];
+    let total = 0;
+    for (const s of sections) total += 56 + Math.ceil(S.list(s.kind).length / 3) * (ch + gap);
+    total += 70;
+    this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
+    let y = listTop - this.shopScroll;
+    const fits = (top, h) => top >= listTop - 2 && top + h <= listBottom + 2;
+    for (const s of sections) {
+      if (fits(y, 56)) ui.text(s.head, x, y + 34, 26, T.muted, 'left');
+      y += 56;
+      S.list(s.kind).forEach((it, i) => {
+        const cx = x + (i % 3) * (cw + gap);
+        const cy = y + Math.floor(i / 3) * (ch + gap);
+        if (fits(cy, ch)) this.drawSkinCard(s.kind, it, cx, cy, cw, ch);
+      });
+      y += Math.ceil(S.list(s.kind).length / 3) * (ch + gap);
+    }
+    if (fits(y, 70)) ui.text('Looks only: every ball flies the same. Placeholder art.', W / 2, y + 34, 21, T.muted, 'center', W - 2 * x);
+  }
+  drawSkinCard(kind, it, x, y, w, h) {
+    const ui = this.ui;
+    const T = A.Theme;
+    const P = this.P;
+    const st = A.Skins.status(P, kind, it.Id);
+    const worn = st.state === 'worn';
+    const pressed = ui.pressed(x, y, w, h);
+    ui.round(x, y, w, h, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
+    const px = x + w / 2;
+    const py = y + 74;
+    const t = this.scene.getTimeManager().getTimeFromStart() / 1000;
+    if (kind === 'ball') {
+      ui.sprite('Ball', it.Id, px, py, 2.1, (t * 40) % 360);
+    } else {
+      // A sample of the trail along an arc up to a small ball.
+      const pts = [];
+      for (let k = 0; k <= 30; k++) {
+        const f = k / 30;
+        pts.push(x + 20 + f * (w - 60), py + 36 - Math.sin(f * Math.PI * 0.75) * 66);
+      }
+      A.Trails.draw(ui.paint, it.Id, pts, 1.6, t);
+      ui.sprite('Ball', P.ball, pts[pts.length - 2], pts[pts.length - 1], 0.9, (t * 120) % 360);
+    }
+    if (st.state === 'locked') ui.round(x + 6, y + 6, w - 12, 140, 18, '0;0;0', 120);
+    ui.text(it.Name, px, y + 168, 26, T.ink, 'center', w - 16);
+    if (st.state === 'price') {
+      const c = st.afford ? T.accent : T.muted;
+      const lw = String(st.price).length * 15;
+      ui.star(px - lw / 2 - 8, y + 208, 13);
+      ui.text(st.text, px + 10, y + 208, 28, c, 'center');
+    } else if (st.state === 'locked') {
+      const u = it.Unlock;
+      ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
+      ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
+    } else ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
+    ui.area('skin:' + kind + ':' + it.Id, x, y, w, h);
+  }
+
   // For the play-tests.
   debugState() {
     const P = this.P;
@@ -1607,6 +1754,10 @@ A.Game = class {
       starTotal: P.starTotal,
       missions: P.missions.map((m) => ({ ...m })),
       missionLevel: P.missionLevel,
+      skins: P.skins.slice(),
+      ball: P.ball,
+      trail: P.trail,
+      shopTab: this.shopTab,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,
@@ -1616,7 +1767,7 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x93d078 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x9382d8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: missions =====
 // Missions.Active goals at a time (data: Missions.Types). Each is checked when a run ends; a finished
@@ -1736,7 +1887,130 @@ A.Missions = {
 };
 
 };
-gdjs.GameCode.userFunc0x95c480 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x9384b0 = function GDJSInlineCode(runtimeScene) {
+"use strict";
+// ===== Ascend: ball skins and trails (cosmetic only: every skin flies the same) =====
+// Data: Skins.Balls and Skins.Trails. An item with a Price is bought with stars; an item with an
+// Unlock {Type, Value} is earned (Type best = best height in m, chain = best chain, goals = goals
+// finished, runs = runs played) and unlocks by itself after the run that reaches it.
+// Owned items are in profile.skins as "ball:<id>" / "trail:<id>"; profile.ball / profile.trail are worn.
+const A = (gdjs.Ascend = gdjs.Ascend || {});
+
+A.Skins = {
+  list(kind) {
+    const S = A.data.skins || {};
+    return (kind === 'ball' ? S.Balls : S.Trails) || [];
+  },
+  item(kind, id) {
+    return this.list(kind).find((x) => x.Id === id);
+  },
+  key: (kind, id) => kind + ':' + id,
+  owns(P, kind, id) {
+    const it = this.item(kind, id);
+    return !!it && ((!it.Unlock && !it.Price) || (P.skins || []).includes(this.key(kind, id)));
+  },
+  progress(P, u) {
+    if (!u) return 0;
+    return { best: P.best, chain: P.bestChain, goals: P.missionLevel, runs: P.runs }[u.Type] || 0;
+  },
+  // Newly earned items (milestones reached); adds them to the profile.
+  checkUnlocks(P) {
+    const out = [];
+    for (const kind of ['ball', 'trail']) {
+      for (const it of this.list(kind)) {
+        if (!it.Unlock || this.owns(P, kind, it.Id)) continue;
+        if (this.progress(P, it.Unlock) >= it.Unlock.Value) {
+          P.skins.push(this.key(kind, it.Id));
+          out.push({ kind, id: it.Id, name: it.Name });
+        }
+      }
+    }
+    return out;
+  },
+  // What a card shows: worn / owned / a star price / how to earn it.
+  status(P, kind, id) {
+    const it = this.item(kind, id);
+    if ((kind === 'ball' ? P.ball : P.trail) === id) return { state: 'worn', text: 'Equipped' };
+    if (this.owns(P, kind, id)) return { state: 'owned', text: 'Equip' };
+    if (it.Unlock) return { state: 'locked', text: it.Text || 'Locked' };
+    return { state: 'price', text: String(it.Price), price: it.Price, afford: (P.starTotal || 0) >= it.Price };
+  },
+  // A tap on a card: equip what you own, buy with stars what you can afford. Returns a message or ''.
+  tap(P, kind, id) {
+    const it = this.item(kind, id);
+    if (!it) return '';
+    if (!this.owns(P, kind, id)) {
+      if (it.Unlock) return it.Name + ': ' + (it.Text || 'not unlocked yet');
+      if ((P.starTotal || 0) < it.Price) return it.Name + ' costs ' + it.Price + ' stars';
+      P.starTotal -= it.Price;
+      P.skins.push(this.key(kind, id));
+    }
+    if (kind === 'ball') P.ball = id;
+    else P.trail = id;
+    A.Save.write();
+    return '';
+  },
+  // Keeps a save valid when items are added or removed from the data.
+  fix(P) {
+    if (!Array.isArray(P.skins)) P.skins = [];
+    P.skins = P.skins.filter((k) => {
+      const [kind, id] = String(k).split(':');
+      return this.item(kind, id);
+    });
+    if (!this.owns(P, 'ball', P.ball)) P.ball = (this.list('ball')[0] || {}).Id || 'classic';
+    if (!this.owns(P, 'trail', P.trail)) P.trail = (this.list('trail')[0] || {}).Id || 'classic';
+  },
+};
+
+// Trails: drawn by code with a shape painter from the ball's recent path.
+// pts: flat [x, y, ...] oldest to newest (painter coordinates); w: width scale; t: time in seconds.
+A.Trails = {
+  draw(paint, style, pts, w, t) {
+    const n = pts.length / 2;
+    if (n < 2 || style === 'none') return;
+    const f = (i) => i / (n - 1); // 0 = oldest, 1 = newest
+    const seg = (i, width, color, alpha) => paint.line(pts[2 * i - 2], pts[2 * i - 1], pts[2 * i], pts[2 * i + 1], width, color, Math.round(alpha));
+    switch (style) {
+      case 'sparkle':
+        for (let i = 0; i < n; i++) {
+          const k = f(i);
+          const r = w * (2 + 3 * k) * (0.6 + 0.4 * Math.sin(t * 18 + i * 1.7));
+          const x = pts[2 * i] + Math.sin(i * 2.1) * 4 * w;
+          const y = pts[2 * i + 1] + Math.cos(i * 1.3) * 4 * w;
+          paint.circle(x, y, Math.max(1, r * 1.6), '255;170;40', k * 90);
+          paint.circle(x, y, Math.max(0.5, r), i % 3 ? '255;250;200' : '255;210;60', k * 255);
+        }
+        break;
+      case 'rainbow':
+        for (let i = 1; i < n; i++) seg(i, w * 5, A.util.hsv((i * 14 + t * 220) % 360, 0.75, 1), f(i) * 230);
+        break;
+      case 'smoke':
+        for (let i = 0; i < n; i += 2) {
+          const k = f(i);
+          paint.circle(pts[2 * i], pts[2 * i + 1], w * (3 + (1 - k) * 7), '125;130;148', k * 150);
+        }
+        break;
+      case 'bubbles':
+        for (let i = 0; i < n; i += 4) {
+          const k = f(i);
+          const bx = pts[2 * i] + Math.sin(i + t * 4) * 3 * w;
+          const br = w * (2.5 + (1 - k) * 3);
+          paint.circle(bx, pts[2 * i + 1], br, '40;120;200', k * 70);
+          paint.ring(bx, pts[2 * i + 1], br, '20;90;170', k * 240, Math.max(1, w * 1.1));
+        }
+        break;
+      case 'comet':
+        for (let i = 1; i < n; i++) seg(i, w * (1.5 + 6 * f(i)), A.util.mix('200;40;20', '255;220;90', f(i)), f(i) * 235);
+        paint.circle(pts[2 * n - 2], pts[2 * n - 1], w * 8, '255;160;60', 70);
+        break;
+      default: // classic gold
+        for (let i = 1; i < n; i++) seg(i, w * 3, '255;220;80', f(i) * 200);
+    }
+  },
+};
+
+};
+gdjs.GameCode.userFunc0x93ebe0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -1747,7 +2021,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x8bbf88(runtimeScene);
+gdjs.GameCode.userFunc0x94ec58(runtimeScene);
 
 }
 
@@ -1755,7 +2029,7 @@ gdjs.GameCode.userFunc0x8bbf88(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8bc138(runtimeScene);
+gdjs.GameCode.userFunc0x95d520(runtimeScene);
 
 }
 
@@ -1763,7 +2037,7 @@ gdjs.GameCode.userFunc0x8bc138(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8bc398(runtimeScene);
+gdjs.GameCode.userFunc0x9512c0(runtimeScene);
 
 }
 
@@ -1771,7 +2045,7 @@ gdjs.GameCode.userFunc0x8bc398(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x91eb50(runtimeScene);
+gdjs.GameCode.userFunc0x9360f0(runtimeScene);
 
 }
 
@@ -1779,7 +2053,7 @@ gdjs.GameCode.userFunc0x91eb50(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93ccc8(runtimeScene);
+gdjs.GameCode.userFunc0x936290(runtimeScene);
 
 }
 
@@ -1787,7 +2061,7 @@ gdjs.GameCode.userFunc0x93ccc8(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93cea0(runtimeScene);
+gdjs.GameCode.userFunc0x938110(runtimeScene);
 
 }
 
@@ -1795,7 +2069,7 @@ gdjs.GameCode.userFunc0x93cea0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93d078(runtimeScene);
+gdjs.GameCode.userFunc0x9382d8(runtimeScene);
 
 }
 
@@ -1803,12 +2077,20 @@ gdjs.GameCode.userFunc0x93d078(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x95c480(runtimeScene);
+gdjs.GameCode.userFunc0x9384b0(runtimeScene);
 
 }
 
 
-};gdjs.GameCode.userFunc0x68dad0 = function GDJSInlineCode(runtimeScene) {
+{
+
+
+gdjs.GameCode.userFunc0x93ebe0(runtimeScene);
+
+}
+
+
+};gdjs.GameCode.userFunc0x821aa8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -1834,7 +2116,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x68dad0(runtimeScene);
+gdjs.GameCode.userFunc0x821aa8(runtimeScene);
 
 }
 

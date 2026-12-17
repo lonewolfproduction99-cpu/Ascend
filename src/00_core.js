@@ -16,6 +16,7 @@ A.loadData = function (runtimeScene) {
     sky: read('Sky', []),
     hints: read('Hints', {}),
     missions: read('Missions', {}),
+    skins: read('Skins', {}),
   });
   return A.data;
 };
@@ -47,6 +48,14 @@ A.util = {
     n = Math.imul(n, 2246822519) >>> 0;
     n ^= n >>> 13;
     return (n >>> 0) / 4294967296;
+  },
+  // Hue 0-360, saturation and value 0-1 -> "r;g;b".
+  hsv(h, s, v) {
+    const f = (n) => {
+      const k = (n + h / 60) % 6;
+      return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return f(5) + ';' + f(3) + ';' + f(1);
   },
   money: (v) => '$' + Math.round(v).toLocaleString('en-US'),
 };

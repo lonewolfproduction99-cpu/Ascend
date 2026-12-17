@@ -31,6 +31,9 @@ A.Save = {
       starTotal: 0, // stars collected (from runs and missions): the currency for ball skins later
       missions: [], // active missions (06_missions.js)
       missionLevel: 0, // missions finished: targets and rewards grow with it
+      skins: [], // ball skins and trails owned beyond the free ones: "ball:<id>", "trail:<id>" (07_skins.js)
+      ball: 'classic', // the ball skin worn
+      trail: 'classic', // the trail worn
     };
   },
   load() {
@@ -65,6 +68,7 @@ A.Save = {
     out.starPos = out.starPos.filter((s) => s && s.c >= 0 && s.c < B.Cols && s.r >= 0 && s.r < out.rows);
     if (!out.starPos.length) out.starPos = A.Eco.rollStars(out);
     A.Missions.fill(out);
+    A.Skins.fix(out);
     return out;
   },
   write() {
@@ -191,7 +195,8 @@ A.Eco = {
     P.trail = [];
     for (let i = 0; i + 1 < t.length; i += step) P.trail.push(t[i], t[i + 1]);
     const missions = A.Missions.onRun(P, r); // pays its own rewards (not doubled by the bonus pad)
+    const unlocked = A.Skins.checkUnlocks(P); // milestone skins reached by this run
     A.Save.write();
-    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, total };
+    return { heightPay, recordPay, record, bonus: !!r.bonus, bonusPay, starPay, stars: r.stars || 0, missions, unlocked, total };
   },
 };

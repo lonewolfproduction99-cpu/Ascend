@@ -310,5 +310,102 @@
     "Stars": 2
    }
   ]
+ },
+ "Skins": {
+  "Balls": [
+   {
+    "Id": "classic",
+    "Name": "Classic",
+    "Price": 0
+   },
+   {
+    "Id": "tennis",
+    "Name": "Tennis ball",
+    "Price": 5
+   },
+   {
+    "Id": "beach",
+    "Name": "Beach ball",
+    "Price": 10
+   },
+   {
+    "Id": "eight",
+    "Name": "Eight ball",
+    "Price": 15
+   },
+   {
+    "Id": "moon",
+    "Name": "Moon",
+    "Unlock": {
+     "Type": "best",
+     "Value": 25
+    },
+    "Text": "Reach 25 m"
+   },
+   {
+    "Id": "planet",
+    "Name": "Planet",
+    "Price": 30
+   },
+   {
+    "Id": "fire",
+    "Name": "Fireball",
+    "Unlock": {
+     "Type": "chain",
+     "Value": 4
+    },
+    "Text": "Make a chain of x4"
+   },
+   {
+    "Id": "gem",
+    "Name": "Gem",
+    "Price": 60
+   }
+  ],
+  "Trails": [
+   {
+    "Id": "classic",
+    "Name": "Gold",
+    "Price": 0
+   },
+   {
+    "Id": "none",
+    "Name": "No trail",
+    "Price": 0
+   },
+   {
+    "Id": "sparkle",
+    "Name": "Sparkle",
+    "Price": 8
+   },
+   {
+    "Id": "smoke",
+    "Name": "Smoke",
+    "Price": 12
+   },
+   {
+    "Id": "bubbles",
+    "Name": "Bubbles",
+    "Price": 15
+   },
+   {
+    "Id": "rainbow",
+    "Name": "Rainbow",
+    "Unlock": {
+     "Type": "best",
+     "Value": 50
+    },
+    "Text": "Reach 50 m"
+   },
+   {
+    "Id": "comet",
+    "Name": "Comet",
+    "Unlock": {
+     "Type": "goals",
+     "Value": 10
+    },
+    "Text": "Finish 10 goals"
+   }
+  ]
  }
 }

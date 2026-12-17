@@ -27,7 +27,13 @@ Ascend is a portrait mobile game made with GDevelop 5. You build a contraption o
   - Targets and rewards grow with `profile.missionLevel`.
   - A finished goal pays money plus stars (not doubled by the bonus pad) and is replaced by another type. Players can swap a goal for `SwapBase + SwapPerLevel × level`.
   - The font has no ★ or →: draw stars with `ui.star()` and write "stars" in text.
-- **Tests:** `smoke` scenario plus `tools/sim/run.js` checks.
+- **Ball skins and trails (Shop, "Balls & trails" tab):** `src/07_skins.js`, data `Skins.Balls` / `Skins.Trails`. Looks only: the physics never reads them.
+  - An item with `Price` is bought with stars; one with `Unlock {Type, Value, Text}` (Type best / chain / goals / runs) is earned and unlocked by `A.Skins.checkUnlocks` in `payRun` (`pay.unlocked`, shown on the results sheet). Free items have neither.
+  - Saved as `profile.skins` (`"ball:<id>"`), `profile.ball`, `profile.trail`; `A.Skins.fix` repairs saves.
+  - The **Ball** object has one animation per ball id (`ball_<id>.png`, built from the data). The ball rolls with its speed.
+  - Trails are code-drawn by `A.Trails.draw(paint, style, pts, w, t)`, used both in flight and on the shop cards. Keep them readable against the light sky.
+  - `ui.sprite(obj, anim, x, y, scale, angle)` shows sprites on the UI layer (pooled); `ui.area(tag, ...)` is a tap area that draws nothing.
+- **Tests:** `smoke` and `skins` scenarios plus `tools/sim/run.js` checks.
 
 ## Architecture
 
@@ -38,7 +44,7 @@ Ascend is a portrait mobile game made with GDevelop 5. You build a contraption o
 - **Editor work:** `MyEvents` belongs to the owner and is kept on rebuild. `tools/sync_from_gdevelop.py` copies editor edits back. The build refuses to overwrite unsynced edits (`game/.build_stamp.json`).
 - **One scene, `Game`:**
   - Layers are `Sky` (gradient painter, screen coordinates), `""` (world: painter plus sprites) and `UI`.
-  - `A.Game` (`src/05_game.js`) has modes `build` / `run` / `result` / `shop`.
+  - `A.Game` (`src/05_game.js`) has modes `build` / `run` / `result` / `shop` / `goals`.
 - **Physics: `src/02_sim.js` (`A.Sim`)**
   - It is deterministic: fixed step `1/StepsPerSecond`, no randomness. The same track always gives the same flight. Keep it that way.
   - It uses no GDevelop API, so `node tools/sim/run.js` runs it in Node. Run it after changing physics or numbers.

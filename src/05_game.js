@@ -24,6 +24,7 @@ A.Game = class {
     this.pay = null;
     this.msg = null; // a short message over the tray: {text, until}
     this.shopScroll = 0;
+    this.shopTab = 'up'; // 'up' (pieces, upgrades, tower) or 'style' (balls and trails)
     this.resetArm = false;
     this.pickDefault();
   }
@@ -108,10 +109,17 @@ A.Game = class {
     else this.say('Floor ' + (this.P.rows + 1) + ' costs ' + A.util.money(price), 1500);
   }
   onButton(tag) {
-    const [kind, arg] = tag.split(':');
+    const [kind, arg, arg2] = tag.split(':');
     if (kind === 'sel') this.sel = arg;
     else if (kind === 'launch') this.startRun();
     else if (kind === 'goals') this.mode = 'goals';
+    else if (kind === 'tab') {
+      if (this.shopTab !== arg) this.shopScroll = 0;
+      this.shopTab = arg;
+    } else if (kind === 'skin') {
+      const msg = A.Skins.tap(this.P, arg, arg2);
+      if (msg) this.say(msg, 1800);
+    }
     else if (kind === 'swap') {
       if (!A.Missions.swap(this.P, Number(arg))) this.say('Swapping a goal costs ' + A.util.money(A.Missions.swapPrice(this.P)));
     } else if (kind === 'shop') {
@@ -284,6 +292,7 @@ A.Game = class {
     if (pay.recordPay) rows.push({ name: 'Record bonus', sub: Math.round(B.RecordBonus * 100) + '% of height pay', v: pay.recordPay });
     if (pay.bonusPay) rows.push({ name: 'Bonus pad', sub: 'Landed on the gold pad: pay x' + B.BonusPadMultiplier, v: pay.bonusPay });
     for (const m of pay.missions || []) rows.push({ name: 'Goal done!', sub: m.text, v: m.money, star: m.stars, goal: true });
+    for (const u of pay.unlocked || []) rows.push({ name: 'Unlocked!', sub: 'New ' + u.kind + ': ' + u.name + ' (Shop, Balls & trails)', v: null, goal: true });
     const grand = pay.total + (pay.missions || []).reduce((a, m) => a + m.money, 0);
     // The sheet grows with its rows, up to just under the top bar; rows shrink if they must.
     const head = 216;
@@ -305,7 +314,7 @@ A.Game = class {
       ui.rect(x, y, W - 2 * x, 2, '255;255;255', 24);
       ui.text(row.name, x, y + rowH * 0.36, 28, row.goal ? T.accent : T.ink, 'left');
       ui.text(row.sub, x, y + rowH * 0.74, 21, T.muted, 'left', W - 2 * x - 190);
-      ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
+      if (row.v !== null) ui.text(A.util.money(row.v), W - x, y + rowH * 0.36, 30, T.accent, 'right');
       if (row.star) {
         ui.star(W - x - 52, y + rowH * 0.74, 12);
         ui.text('+' + row.star, W - x, y + rowH * 0.74, 22, T.ink, 'right');
@@ -393,10 +402,18 @@ A.Game = class {
     const y0 = A.Layout.TOP + 12;
     ui.round(0, y0, W, H - y0 + 40, 36, T.panel);
     ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
-    ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
+    const style = this.shopTab === 'style';
+    if (style) {
+      ui.star(46, y0 + 104, 13);
+      ui.text('You have ' + this.P.starTotal + ' stars', 66, y0 + 104, 26, T.accent, 'left');
+    } else ui.text('You have ' + A.util.money(this.P.money), 34, y0 + 104, 26, T.accent, 'left');
     ui.button('close', W - 32 - 150, y0 + 26, 150, 80, 'Close', { size: 30 });
-    const listTop = y0 + 140;
+    const tw = (W - 64 - 12) / 2;
+    ui.button('tab:up', 32, y0 + 140, tw, 64, 'Pieces & upgrades', { size: 26, color: style ? T.button : T.buttonOn });
+    ui.button('tab:style', 32 + tw + 12, y0 + 140, tw, 64, 'Balls & trails', { size: 26, color: style ? T.buttonOn : T.button });
+    const listTop = y0 + 220;
     const listBottom = H - 24;
+    if (style) return this.drawStyle(listTop, listBottom);
     const rows = this.shopRows();
     const heights = rows.map((r) => (r.head ? 64 : 124));
     const total = heights.reduce((a, b) => a + b, 0);
@@ -427,6 +444,77 @@ A.Game = class {
     });
   }
 
+  // The Balls & trails tab: cards in a scrolling grid, 3 to a row.
+  drawStyle(listTop, listBottom) {
+    const ui = this.ui;
+    const T = A.Theme;
+    const S = A.Skins;
+    const P = this.P;
+    const W = ui.W;
+    const x = 32;
+    const gap = 14;
+    const cw = (W - 2 * x - 2 * gap) / 3;
+    const ch = 236;
+    const sections = [
+      { head: 'Balls', kind: 'ball' },
+      { head: 'Trails', kind: 'trail' },
+    ];
+    let total = 0;
+    for (const s of sections) total += 56 + Math.ceil(S.list(s.kind).length / 3) * (ch + gap);
+    total += 70;
+    this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
+    let y = listTop - this.shopScroll;
+    const fits = (top, h) => top >= listTop - 2 && top + h <= listBottom + 2;
+    for (const s of sections) {
+      if (fits(y, 56)) ui.text(s.head, x, y + 34, 26, T.muted, 'left');
+      y += 56;
+      S.list(s.kind).forEach((it, i) => {
+        const cx = x + (i % 3) * (cw + gap);
+        const cy = y + Math.floor(i / 3) * (ch + gap);
+        if (fits(cy, ch)) this.drawSkinCard(s.kind, it, cx, cy, cw, ch);
+      });
+      y += Math.ceil(S.list(s.kind).length / 3) * (ch + gap);
+    }
+    if (fits(y, 70)) ui.text('Looks only: every ball flies the same. Placeholder art.', W / 2, y + 34, 21, T.muted, 'center', W - 2 * x);
+  }
+  drawSkinCard(kind, it, x, y, w, h) {
+    const ui = this.ui;
+    const T = A.Theme;
+    const P = this.P;
+    const st = A.Skins.status(P, kind, it.Id);
+    const worn = st.state === 'worn';
+    const pressed = ui.pressed(x, y, w, h);
+    ui.round(x, y, w, h, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
+    const px = x + w / 2;
+    const py = y + 74;
+    const t = this.scene.getTimeManager().getTimeFromStart() / 1000;
+    if (kind === 'ball') {
+      ui.sprite('Ball', it.Id, px, py, 2.1, (t * 40) % 360);
+    } else {
+      // A sample of the trail along an arc up to a small ball.
+      const pts = [];
+      for (let k = 0; k <= 30; k++) {
+        const f = k / 30;
+        pts.push(x + 20 + f * (w - 60), py + 36 - Math.sin(f * Math.PI * 0.75) * 66);
+      }
+      A.Trails.draw(ui.paint, it.Id, pts, 1.6, t);
+      ui.sprite('Ball', P.ball, pts[pts.length - 2], pts[pts.length - 1], 0.9, (t * 120) % 360);
+    }
+    if (st.state === 'locked') ui.round(x + 6, y + 6, w - 12, 140, 18, '0;0;0', 120);
+    ui.text(it.Name, px, y + 168, 26, T.ink, 'center', w - 16);
+    if (st.state === 'price') {
+      const c = st.afford ? T.accent : T.muted;
+      const lw = String(st.price).length * 15;
+      ui.star(px - lw / 2 - 8, y + 208, 13);
+      ui.text(st.text, px + 10, y + 208, 28, c, 'center');
+    } else if (st.state === 'locked') {
+      const u = it.Unlock;
+      ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
+      ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
+    } else ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
+    ui.area('skin:' + kind + ':' + it.Id, x, y, w, h);
+  }
+
   // For the play-tests.
   debugState() {
     const P = this.P;
@@ -445,6 +533,10 @@ A.Game = class {
       starTotal: P.starTotal,
       missions: P.missions.map((m) => ({ ...m })),
       missionLevel: P.missionLevel,
+      skins: P.skins.slice(),
+      ball: P.ball,
+      trail: P.trail,
+      shopTab: this.shopTab,
       sel: this.sel,
       cam: this.cam,
       sim: this.sim ? { done: this.sim.done, y: this.sim.y, result: this.sim.result } : null,

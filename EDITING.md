@@ -16,13 +16,15 @@ Project manager → **Global variables**:
 - **Upgrades:** `Base + PerLevel × level`. `Format` shows the value, with `{v}` standing for it.
 - **Sky:** sky colour by height, as `[metres, "r;g;b"]` pairs.
 - **Hints:** the tips over the tray.
+- **Missions:** the goals' types, targets and rewards.
+- **Skins:** ball skins (`Balls`) and trails (`Trails`). `Price` is in stars. `Unlock` makes an item earned instead: `Type` is `best` (height in m), `chain`, `goals` (goals finished) or `runs`, `Value` the target, `Text` what the card says. A new ball needs a `ball_<id>.png` (40 × 40) and a rebuild, which adds the animation to the **Ball** object. A new trail style needs code in `A.Trails.draw` (`src/07_skins.js`); unknown styles draw the gold line.
 
 ## Change art
 
 1. Replace the PNGs in `game/assets/sprites/`. Keep the sizes and the "drawn pointing up" rule listed at the top of `tools/make_placeholder_art.py`.
 2. Mark them as yours in `art/asset_sources.json` (`"source": "owner"`) so the placeholder script never overwrites them.
 
-The object **Piece** has one animation per piece id.
+The object **Piece** has one animation per piece id, and **Ball** one per ball skin id.
 
 ## Change code
 

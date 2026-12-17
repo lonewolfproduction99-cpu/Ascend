@@ -66,6 +66,22 @@ module.exports = async ({ drag, shot, tap, tapLabel, tapWorld, state, waitFor, a
   s = await state();
   assert(s.own.cannon === 1 && s.lv.pad === 1, 'bought a cannon and a pad upgrade');
   assert(s.money < before, 'buying spent money (' + before + ' -> ' + s.money + ')');
+
+  // Balls & trails: stars buy a ball and a trail (test set-up: 20 stars); a milestone one is locked.
+  await tapLabel('tab:style');
+  await evalG(() => { gdjs.Ascend.Save.profile.starTotal = 20; });
+  await sleep(200);
+  await shot('06d_style');
+  await tapLabel('skin:ball:moon');
+  s = await state();
+  assert(s.ball === 'classic' && s.starTotal === 20, 'a milestone ball cannot be bought');
+  await tapLabel('skin:ball:beach');
+  for (let i = 0; i < 6 && !(await evalG(() => gdjs.Ascend.game.ui.findHit('skin:trail:sparkle'))); i++) await drag(300, 1000, 300, 600);
+  await tapLabel('skin:trail:sparkle');
+  s = await state();
+  assert(s.ball === 'beach' && s.trail === 'sparkle' && s.starTotal === 20 - 10 - 8, 'bought and wore the beach ball and the sparkle trail (stars left ' + s.starTotal + ')');
+  await shot('06e_style_bought');
+  await tapLabel('tab:up');
   await tapLabel('close');
 
   // Goals: the sheet shows three, and a goal can be swapped for money.
@@ -88,6 +104,8 @@ module.exports = async ({ drag, shot, tap, tapLabel, tapWorld, state, waitFor, a
   await shot('07_chain_track');
   await tapLabel('launch');
   await sleep(600);
+  assert((await evalG(() => gdjs.Ascend.game.view.ball.getAnimationName())) === 'beach', 'the ball in flight wears the beach skin');
+  await shot('07b_skin_in_flight');
   await tapLabel('skip');
   await waitFor(() => gdjs.Ascend.game.mode === 'result');
   s = await state();

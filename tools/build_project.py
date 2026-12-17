@@ -123,7 +123,9 @@ def build_objects():
         painter_object("WorldPaint"),
         painter_object("UiPaint"),
         sprite_object("Piece", [(n, img, org, None) for n, img, org in PIECE_ART]),
-        sprite_object("Ball", [("", "ball.png", (20, 20), None)]),
+        # One animation per ball skin (data Skins.Balls[].Id), drawn in ball_<id>.png.
+        sprite_object("Ball", [(b["Id"], "ball_%s.png" % b["Id"], (20, 20), None)
+                               for b in GAME_DATA["Skins"]["Balls"]]),
         sprite_object("Star", [("", "star.png", (26, 26), None)]),
         sprite_object("Launcher", [("base", "launcher_base.png", (42, 30), None),
                                    ("barrel", "launcher_barrel.png", (15, 46), (15, 46))]),
