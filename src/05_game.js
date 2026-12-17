@@ -407,7 +407,7 @@ A.Game = class {
     if (style) {
       // Cards first, partly scrolled out ones included; a strip in the panel colour hides what is
       // above the list, and the header is drawn over it.
-      this.drawStyle(listTop, H);
+      this.drawStyle(listTop, listBottom);
       ui.rect(0, y0 + 36, W, listTop - y0 - 36, T.panel);
     }
     ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
@@ -494,8 +494,9 @@ A.Game = class {
     const clip = this.clip;
     const vis = (cy, r) => cy - r >= clip.top && cy + r <= clip.bottom + 24; // text and sprites draw over the cover: only whole ones
     const top = Math.max(y, clip.top - 40); // never higher than the cover strip (its rounded corners stay hidden)
-    const hy = Math.max(y, clip.top);
-    const pressed = ui.pressed(x, hy, w, y + h - hy);
+    const hy = Math.max(y, clip.top); // the tap area is only the part in view
+    const hb = Math.min(y + h, clip.bottom);
+    const pressed = ui.pressed(x, hy, w, hb - hy);
     ui.round(x, top, w, y + h - top, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
     const px = x + w / 2;
     const py = y + 74;
@@ -524,7 +525,7 @@ A.Game = class {
       if (vis(y + 202, 12)) ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
       if (vis(y + 224, 11)) ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
     } else if (vis(y + 208, 16)) ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
-    if (y + h > hy) ui.area('skin:' + kind + ':' + it.Id, x, hy, w, y + h - hy);
+    if (hb - hy > 40) ui.area('skin:' + kind + ':' + it.Id, x, hy, w, hb - hy);
   }
 
   // For the play-tests.

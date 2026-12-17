@@ -19,7 +19,7 @@ gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x8bc130 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bc390 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -168,7 +168,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x8bc2c0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x821af0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -374,7 +374,7 @@ A.Eco = {
 };
 
 };
-gdjs.GameCode.userFunc0x93e598 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x821d30 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -688,7 +688,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x93e750 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e600 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -1045,7 +1045,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x93e908 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e7b8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1217,7 +1217,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x93eae0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e990 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1628,7 +1628,7 @@ A.Game = class {
     if (style) {
       // Cards first, partly scrolled out ones included; a strip in the panel colour hides what is
       // above the list, and the header is drawn over it.
-      this.drawStyle(listTop, H);
+      this.drawStyle(listTop, listBottom);
       ui.rect(0, y0 + 36, W, listTop - y0 - 36, T.panel);
     }
     ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
@@ -1715,8 +1715,9 @@ A.Game = class {
     const clip = this.clip;
     const vis = (cy, r) => cy - r >= clip.top && cy + r <= clip.bottom + 24; // text and sprites draw over the cover: only whole ones
     const top = Math.max(y, clip.top - 40); // never higher than the cover strip (its rounded corners stay hidden)
-    const hy = Math.max(y, clip.top);
-    const pressed = ui.pressed(x, hy, w, y + h - hy);
+    const hy = Math.max(y, clip.top); // the tap area is only the part in view
+    const hb = Math.min(y + h, clip.bottom);
+    const pressed = ui.pressed(x, hy, w, hb - hy);
     ui.round(x, top, w, y + h - top, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
     const px = x + w / 2;
     const py = y + 74;
@@ -1745,7 +1746,7 @@ A.Game = class {
       if (vis(y + 202, 12)) ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
       if (vis(y + 224, 11)) ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
     } else if (vis(y + 208, 16)) ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
-    if (y + h > hy) ui.area('skin:' + kind + ':' + it.Id, x, hy, w, y + h - hy);
+    if (hb - hy > 40) ui.area('skin:' + kind + ':' + it.Id, x, hy, w, hb - hy);
   }
 
   // For the play-tests.
@@ -1779,7 +1780,7 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x93e510 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93eb68 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: missions =====
 // Missions.Active goals at a time (data: Missions.Types). Each is checked when a run ends; a finished
@@ -1899,7 +1900,7 @@ A.Missions = {
 };
 
 };
-gdjs.GameCode.userFunc0x938110 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8e8478 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: ball skins and trails (cosmetic only: every skin flies the same) =====
 // Data: Skins.Balls and Skins.Trails. An item with a Price is bought with stars; an item with an
@@ -2022,7 +2023,7 @@ A.Trails = {
 };
 
 };
-gdjs.GameCode.userFunc0x94ee20 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x94c040 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -2033,7 +2034,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x8bc130(runtimeScene);
+gdjs.GameCode.userFunc0x8bc390(runtimeScene);
 
 }
 
@@ -2041,7 +2042,7 @@ gdjs.GameCode.userFunc0x8bc130(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x8bc2c0(runtimeScene);
+gdjs.GameCode.userFunc0x821af0(runtimeScene);
 
 }
 
@@ -2049,7 +2050,7 @@ gdjs.GameCode.userFunc0x8bc2c0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93e598(runtimeScene);
+gdjs.GameCode.userFunc0x821d30(runtimeScene);
 
 }
 
@@ -2057,7 +2058,7 @@ gdjs.GameCode.userFunc0x93e598(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93e750(runtimeScene);
+gdjs.GameCode.userFunc0x93e600(runtimeScene);
 
 }
 
@@ -2065,7 +2066,7 @@ gdjs.GameCode.userFunc0x93e750(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93e908(runtimeScene);
+gdjs.GameCode.userFunc0x93e7b8(runtimeScene);
 
 }
 
@@ -2073,7 +2074,7 @@ gdjs.GameCode.userFunc0x93e908(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93eae0(runtimeScene);
+gdjs.GameCode.userFunc0x93e990(runtimeScene);
 
 }
 
@@ -2081,7 +2082,7 @@ gdjs.GameCode.userFunc0x93eae0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x93e510(runtimeScene);
+gdjs.GameCode.userFunc0x93eb68(runtimeScene);
 
 }
 
@@ -2089,7 +2090,7 @@ gdjs.GameCode.userFunc0x93e510(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x938110(runtimeScene);
+gdjs.GameCode.userFunc0x8e8478(runtimeScene);
 
 }
 
@@ -2097,12 +2098,12 @@ gdjs.GameCode.userFunc0x938110(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x94ee20(runtimeScene);
+gdjs.GameCode.userFunc0x94c040(runtimeScene);
 
 }
 
 
-};gdjs.GameCode.userFunc0x972b50 = function GDJSInlineCode(runtimeScene) {
+};gdjs.GameCode.userFunc0x8bbfa8 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -2128,7 +2129,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x972b50(runtimeScene);
+gdjs.GameCode.userFunc0x8bbfa8(runtimeScene);
 
 }
 
