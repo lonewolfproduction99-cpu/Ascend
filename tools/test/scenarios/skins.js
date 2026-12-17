@@ -7,6 +7,16 @@ module.exports = async ({ drag, shot, tapLabel, state, waitFor, assert, sleep, e
   });
   await tapLabel('shop');
   await tapLabel('tab:style');
+  // Half a card's scroll: the cards cut by the top of the list still show their lower part (no gap).
+  await drag(300, 900, 300, 780);
+  await sleep(200);
+  await shot('00_scrolled_part');
+  const cut = await evalG(() => {
+    const g = gdjs.Ascend.game;
+    const hits = g.ui.hits.filter((h) => h.tag && h.tag.startsWith('skin:'));
+    return { top: g.clip.top, first: Math.min(...hits.map((h) => h.y)), n: hits.length };
+  });
+  assert(cut.first <= cut.top + 1 && cut.n >= 9, 'scrolled cards start right at the top of the list (' + cut.first + ' vs ' + cut.top + ', ' + cut.n + ' cards)');
   for (let i = 0; i < 4; i++) await drag(300, 1100, 300, 500);
   await sleep(200);
   await shot('01_trails');

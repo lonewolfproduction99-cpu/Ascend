@@ -19,7 +19,7 @@ gdjs.GameCode.GDUiTextObjects1= [];
 gdjs.GameCode.GDUiTextObjects2= [];
 
 
-gdjs.GameCode.userFunc0x94ec58 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bc130 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: core (namespace, data, utilities, viewport, input) =====
 // Every file in src/ becomes one JavaScript event of the external events sheet "Systems"
@@ -168,7 +168,7 @@ A.Input = {
 };
 
 };
-gdjs.GameCode.userFunc0x95d520 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x8bc2c0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: save and economy =====
 // A.Save.profile is the single source of truth for progress. It is kept in localStorage
@@ -374,7 +374,7 @@ A.Eco = {
 };
 
 };
-gdjs.GameCode.userFunc0x9512c0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e598 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the run physics (deterministic, no GDevelop API) =====
 // World units: the tower is Cols x Cell wide (7 x 50), y points UP, the ground is y = 0.
@@ -688,7 +688,7 @@ A.Sim = class {
 };
 
 };
-gdjs.GameCode.userFunc0x9360f0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e750 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the world view (sky, tower, pieces, ball) =====
 // Scene units are world units x K (K = 2): a 50-unit cell is 100 px, so sprites are drawn at 2x.
@@ -1045,7 +1045,7 @@ function S_fans(P) {
 }
 
 };
-gdjs.GameCode.userFunc0x936290 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e908 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: interface drawing (immediate mode) =====
 // Every frame the game redraws its interface: panels and buttons with shape painters, labels with a
@@ -1217,7 +1217,7 @@ A.UI = class {
 };
 
 };
-gdjs.GameCode.userFunc0x938110 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93eae0 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: the game (build, run, results, shop) =====
 // One scene ("Game"). Modes:
@@ -1622,8 +1622,16 @@ A.Game = class {
     ui.rect(0, 0, W, H, '11;14;32', 170);
     const y0 = A.Layout.TOP + 12;
     ui.round(0, y0, W, H - y0 + 40, 36, T.panel);
-    ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
     const style = this.shopTab === 'style';
+    const listTop = y0 + 220;
+    const listBottom = H - 24;
+    if (style) {
+      // Cards first, partly scrolled out ones included; a strip in the panel colour hides what is
+      // above the list, and the header is drawn over it.
+      this.drawStyle(listTop, H);
+      ui.rect(0, y0 + 36, W, listTop - y0 - 36, T.panel);
+    }
+    ui.text('Shop', 32, y0 + 52, 52, T.ink, 'left');
     if (style) {
       ui.star(46, y0 + 104, 13);
       ui.text('You have ' + this.P.starTotal + ' stars', 66, y0 + 104, 26, T.accent, 'left');
@@ -1632,9 +1640,7 @@ A.Game = class {
     const tw = (W - 64 - 12) / 2;
     ui.button('tab:up', 32, y0 + 140, tw, 64, 'Pieces & upgrades', { size: 26, color: style ? T.button : T.buttonOn });
     ui.button('tab:style', 32 + tw + 12, y0 + 140, tw, 64, 'Balls & trails', { size: 26, color: style ? T.buttonOn : T.button });
-    const listTop = y0 + 220;
-    const listBottom = H - 24;
-    if (style) return this.drawStyle(listTop, listBottom);
+    if (style) return;
     const rows = this.shopRows();
     const heights = rows.map((r) => (r.head ? 64 : 124));
     const total = heights.reduce((a, b) => a + b, 0);
@@ -1685,14 +1691,16 @@ A.Game = class {
     total += 70;
     this.shopScroll = A.util.clamp(this.shopScroll, 0, Math.max(0, total - (listBottom - listTop)));
     let y = listTop - this.shopScroll;
+    this.clip = { top: listTop, bottom: listBottom };
     const fits = (top, h) => top >= listTop - 2 && top + h <= listBottom + 2;
+    const shows = (top, h) => top + h > listTop && top < listBottom; // partly in view: the cover hides the rest
     for (const s of sections) {
-      if (fits(y, 56)) ui.text(s.head, x, y + 34, 26, T.muted, 'left');
+      if (y + 18 >= listTop && y < listBottom) ui.text(s.head, x, y + 34, 26, T.muted, 'left');
       y += 56;
       S.list(s.kind).forEach((it, i) => {
         const cx = x + (i % 3) * (cw + gap);
         const cy = y + Math.floor(i / 3) * (ch + gap);
-        if (fits(cy, ch)) this.drawSkinCard(s.kind, it, cx, cy, cw, ch);
+        if (shows(cy, ch)) this.drawSkinCard(s.kind, it, cx, cy, cw, ch);
       });
       y += Math.ceil(S.list(s.kind).length / 3) * (ch + gap);
     }
@@ -1704,36 +1712,40 @@ A.Game = class {
     const P = this.P;
     const st = A.Skins.status(P, kind, it.Id);
     const worn = st.state === 'worn';
-    const pressed = ui.pressed(x, y, w, h);
-    ui.round(x, y, w, h, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
+    const clip = this.clip;
+    const vis = (cy, r) => cy - r >= clip.top && cy + r <= clip.bottom + 24; // text and sprites draw over the cover: only whole ones
+    const top = Math.max(y, clip.top - 40); // never higher than the cover strip (its rounded corners stay hidden)
+    const hy = Math.max(y, clip.top);
+    const pressed = ui.pressed(x, hy, w, y + h - hy);
+    ui.round(x, top, w, y + h - top, 22, pressed ? '24;28;56' : T.panelDark, 255, worn ? T.accent : null, worn ? 4 : 0);
     const px = x + w / 2;
     const py = y + 74;
     const t = this.scene.getTimeManager().getTimeFromStart() / 1000;
     if (kind === 'ball') {
-      ui.sprite('Ball', it.Id, px, py, 2.1, (t * 40) % 360);
-    } else {
-      // A sample of the trail along an arc up to a small ball.
+      if (vis(py, 42)) ui.sprite('Ball', it.Id, px, py, 2.1, (t * 40) % 360);
+    } else if (y > clip.top - 150) {
+      // A sample of the trail (left out once it would reach above the cover strip) along an arc up to a small ball.
       const pts = [];
       for (let k = 0; k <= 30; k++) {
         const f = k / 30;
         pts.push(x + 20 + f * (w - 60), py + 36 - Math.sin(f * Math.PI * 0.75) * 66);
       }
       A.Trails.draw(ui.paint, it.Id, pts, 1.6, t);
-      ui.sprite('Ball', P.ball, pts[pts.length - 2], pts[pts.length - 1], 0.9, (t * 120) % 360);
+      if (vis(pts[pts.length - 1], 18)) ui.sprite('Ball', P.ball, pts[pts.length - 2], pts[pts.length - 1], 0.9, (t * 120) % 360);
     }
-    if (st.state === 'locked') ui.round(x + 6, y + 6, w - 12, 140, 18, '0;0;0', 120);
-    ui.text(it.Name, px, y + 168, 26, T.ink, 'center', w - 16);
+    if (st.state === 'locked') ui.round(x + 6, Math.max(y + 6, top), w - 12, y + 146 - Math.max(y + 6, top), 18, '0;0;0', 120);
+    if (vis(y + 168, 16)) ui.text(it.Name, px, y + 168, 26, T.ink, 'center', w - 16);
     if (st.state === 'price') {
       const c = st.afford ? T.accent : T.muted;
       const lw = String(st.price).length * 15;
       ui.star(px - lw / 2 - 8, y + 208, 13);
-      ui.text(st.text, px + 10, y + 208, 28, c, 'center');
+      if (vis(y + 208, 16)) ui.text(st.text, px + 10, y + 208, 28, c, 'center');
     } else if (st.state === 'locked') {
       const u = it.Unlock;
-      ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
-      ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
-    } else ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
-    ui.area('skin:' + kind + ':' + it.Id, x, y, w, h);
+      if (vis(y + 202, 12)) ui.text(st.text, px, y + 202, 20, T.muted, 'center', w - 16);
+      if (vis(y + 224, 11)) ui.text(Math.floor(A.Skins.progress(P, u)) + ' / ' + u.Value, px, y + 224, 18, T.muted, 'center', w - 16);
+    } else if (vis(y + 208, 16)) ui.text(st.text, px, y + 208, 26, worn ? T.accent : T.ink, 'center', w - 16);
+    if (y + h > hy) ui.area('skin:' + kind + ':' + it.Id, x, hy, w, y + h - hy);
   }
 
   // For the play-tests.
@@ -1767,7 +1779,7 @@ A.Game = class {
 };
 
 };
-gdjs.GameCode.userFunc0x9382d8 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x93e510 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: missions =====
 // Missions.Active goals at a time (data: Missions.Types). Each is checked when a run ends; a finished
@@ -1887,7 +1899,7 @@ A.Missions = {
 };
 
 };
-gdjs.GameCode.userFunc0x9384b0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x938110 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // ===== Ascend: ball skins and trails (cosmetic only: every skin flies the same) =====
 // Data: Skins.Balls and Skins.Trails. An item with a Price is bought with stars; an item with an
@@ -2010,7 +2022,7 @@ A.Trails = {
 };
 
 };
-gdjs.GameCode.userFunc0x93ebe0 = function GDJSInlineCode(runtimeScene) {
+gdjs.GameCode.userFunc0x94ee20 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 // Start the game once every system above is defined.
 runtimeScene.__ascend = new gdjs.Ascend.Game(runtimeScene);
@@ -2021,7 +2033,7 @@ gdjs.GameCode.eventsList0 = function(runtimeScene) {
 {
 
 
-gdjs.GameCode.userFunc0x94ec58(runtimeScene);
+gdjs.GameCode.userFunc0x8bc130(runtimeScene);
 
 }
 
@@ -2029,7 +2041,7 @@ gdjs.GameCode.userFunc0x94ec58(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x95d520(runtimeScene);
+gdjs.GameCode.userFunc0x8bc2c0(runtimeScene);
 
 }
 
@@ -2037,7 +2049,7 @@ gdjs.GameCode.userFunc0x95d520(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x9512c0(runtimeScene);
+gdjs.GameCode.userFunc0x93e598(runtimeScene);
 
 }
 
@@ -2045,7 +2057,7 @@ gdjs.GameCode.userFunc0x9512c0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x9360f0(runtimeScene);
+gdjs.GameCode.userFunc0x93e750(runtimeScene);
 
 }
 
@@ -2053,7 +2065,23 @@ gdjs.GameCode.userFunc0x9360f0(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x936290(runtimeScene);
+gdjs.GameCode.userFunc0x93e908(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x93eae0(runtimeScene);
+
+}
+
+
+{
+
+
+gdjs.GameCode.userFunc0x93e510(runtimeScene);
 
 }
 
@@ -2069,28 +2097,12 @@ gdjs.GameCode.userFunc0x938110(runtimeScene);
 {
 
 
-gdjs.GameCode.userFunc0x9382d8(runtimeScene);
+gdjs.GameCode.userFunc0x94ee20(runtimeScene);
 
 }
 
 
-{
-
-
-gdjs.GameCode.userFunc0x9384b0(runtimeScene);
-
-}
-
-
-{
-
-
-gdjs.GameCode.userFunc0x93ebe0(runtimeScene);
-
-}
-
-
-};gdjs.GameCode.userFunc0x821aa8 = function GDJSInlineCode(runtimeScene) {
+};gdjs.GameCode.userFunc0x972b50 = function GDJSInlineCode(runtimeScene) {
 "use strict";
 const game = runtimeScene.__ascend;
 if (game) game.update();
@@ -2116,7 +2128,7 @@ gdjs.GameCode.eventsList0(runtimeScene);} //End of subevents
 {
 
 
-gdjs.GameCode.userFunc0x821aa8(runtimeScene);
+gdjs.GameCode.userFunc0x972b50(runtimeScene);
 
 }
 
